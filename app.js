@@ -16,6 +16,7 @@
   var S = {
     cfg: { url: LS.get('wj_url') || DEFAULT_URL, token: LS.get('wj_token') || '', user: LS.get('wj_user') || '' },
     state: null,        // 서버에서 받은 전체 상태
+    date: '',           // 보고 있는 날짜 (비어 있으면 오늘)
     screen: 'splash',   // splash | loading | setup | pick | main | settings
     tab: 'check',       // check | home | yard | shop
     editing: false,
@@ -58,6 +59,7 @@
   function api(action, payload) {
     var body = { token: S.cfg.token, action: action };
     Object.keys(payload || {}).forEach(function (k) { body[k] = payload[k]; });
+    if (S.date) body.date = S.date;   // 보고 있는 날짜(비어 있으면 서버가 오늘로 처리)
     return fetch(S.cfg.url, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },   // 사전 확인 요청 없이 보내려고 글자 형식으로 보냄
@@ -202,7 +204,7 @@
   function mainView() {
     var items = allItems();
     var top = h('div', { class: 'tp' },
-      h('span', { class: 'pill' }, '오늘 ' + doneCount(items) + '/' + items.length),
+      h('span', { class: 'pill' }, (isToday() ? '오늘' : dateLabel(viewDate()).replace(/ \(.\)/, '')) + ' ' + doneCount(items) + '/' + items.length),
       h('span', { class: 'pill c' }, ((S.state && S.state.points) || 0).toLocaleString('ko-KR') + '골드'),
       h('button', { class: 'gear', 'aria-label': '설정', html: ART.GEAR, onclick: function () { go('settings'); } }));
     var body = S.tab === 'check' ? checkView() : S.tab === 'home' ? homeView() : soonView(S.tab === 'yard' ? '마당' : '상점');
@@ -217,11 +219,48 @@
     }));
   }
 
+
+  /* ---------- 날짜 이동 ---------- */
+  var WD = ['일', '월', '화', '수', '목', '금', '토'];
+  function shiftDate(ymd, n) {
+    var t = new Date(ymd + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() + n);
+    return t.toISOString().slice(0, 10);
+  }
+  function viewDate() { return (S.state && (S.state.date || S.state.today)) || ''; }
+  function isToday() { return !S.state || viewDate() === S.state.today; }
+  function dateLabel(ymd) {
+    var t = new Date(ymd + 'T00:00:00Z');
+    return (t.getUTCMonth() + 1) + '월 ' + t.getUTCDate() + '일 (' + WD[t.getUTCDay()] + ')';
+  }
+  function gotoDate(ymd) {
+    if (!S.state || !ymd) return;
+    if (ymd > S.state.today) { toast('앞으로 올 날짜는 볼 수 없어요.'); return; }
+    S.date = ymd === S.state.today ? '' : ymd;
+    S.editing = false; S.adding = false;
+    loadState().then(function () {
+      if (S.date && S.state.date !== S.date) {   // 서버가 옛 버전이면 날짜를 모르고 오늘 것만 보냄 → 잘못 저장되지 않게 되돌림
+        S.date = '';
+        toast('서버를 새 버전으로 바꿔야 날짜 이동이 돼요.');
+        return loadState();
+      }
+    }).then(render).catch(handleErr);
+  }
+  function dateBar() {
+    var d = viewDate(), today = S.state.today, tdy = d === today;
+    var pick = h('input', { type: 'date', class: 'dp', max: today, min: '2020-01-01', value: d, 'aria-label': '날짜 고르기',
+      onchange: function () { if (pick.value) gotoDate(pick.value); } });
+    return h('div', { class: 'db' },
+      h('button', { class: 'wood sm', 'aria-label': '전날', onclick: function () { gotoDate(shiftDate(d, -1)); } }, '‹'),
+      h('div', { class: 'dl' }, h('span', null, dateLabel(d)), tdy ? h('b', { class: 'td' }, '오늘') : h('button', { class: 'back', onclick: function () { gotoDate(today); } }, '오늘로'), pick),
+      h('button', { class: 'wood sm', 'aria-label': '다음날', disabled: tdy ? 'disabled' : null, onclick: function () { gotoDate(shiftDate(d, 1)); } }, '›'));
+  }
+
   /* ---------- 체크 화면 ---------- */
   function checkView() {
     var me = userById(S.cfg.user);
     var wrap = h('div', null);
     if (!me) return wrap;
+    wrap.appendChild(dateBar());
     wrap.appendChild(panel(me, true));
     (S.state.users || []).forEach(function (u) { if (u.id !== me.id) wrap.appendChild(panel(u, false)); });
     return wrap;
