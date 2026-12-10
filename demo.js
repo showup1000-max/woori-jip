@@ -49,8 +49,8 @@
         .map(function (i) { return { id: i.id, userId: i.userId, order: i.order, text: i.text, checked: !!chk[i.id] }; }),
       points: d.points,
       purchases: d.purchases.filter(function (p) { return p.owned; }),
-      prices: d.prices.map(function (p) { return { code: p.code, category: p.category, name: p.name, base: p.base, price: Math.max(1, Math.round(p.base * (n / 13))) }; }),
-      config: { baseCount: 13, monthCount: n, multiplier: n / 13, priceMonth: d.today.slice(0, 7) }
+      prices: d.prices.map(function (p) { return { code: p.code, category: p.category, name: p.name, base: p.base, price: Math.max(1, Math.round(p.base * ((n + 2) / 15))) }; }),
+      config: { baseCount: 13, monthCount: n, multiplier: (n + 2) / 15, priceMonth: d.today.slice(0, 7) }
     }));
   }
   function clean(t) {
@@ -87,7 +87,7 @@
       var pr = d.prices.filter(function (p) { return p.code === req.code; })[0];
       if (!pr) throw err('NO_ITEM', '가격표에 없는 아이템이에요.');
       var n = d.items.filter(function (i) { return i.active; }).length;
-      var cost = Math.max(1, Math.round(pr.base * (n / 13))), slot = slotOf(req.code);
+      var cost = Math.max(1, Math.round(pr.base * ((n + 2) / 15))), slot = slotOf(req.code);
       var ex = d.purchases.filter(function (p) { return p.owned && p.slot === slot; })[0];
       if (ex && ex.code === req.code) throw err('SAME', '이미 이 아이템을 쓰고 있어요.');
       if (ex && req.replace !== true) throw err('OCCUPIED', '이 자리에는 이미 다른 아이템이 있어요. 바꾸려면 교체를 선택해 주세요.');
