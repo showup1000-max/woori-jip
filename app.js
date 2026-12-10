@@ -203,7 +203,7 @@
     var items = allItems();
     var top = h('div', { class: 'tp' },
       h('span', { class: 'pill' }, '오늘 ' + doneCount(items) + '/' + items.length),
-      h('span', { class: 'pill c' }, ((S.state && S.state.points) || 0).toLocaleString('ko-KR') + ' P'),
+      h('span', { class: 'pill c' }, ((S.state && S.state.points) || 0).toLocaleString('ko-KR') + '골드'),
       h('button', { class: 'gear', 'aria-label': '설정', html: ART.GEAR, onclick: function () { go('settings'); } }));
     var body = S.tab === 'check' ? checkView() : S.tab === 'home' ? homeView() : soonView(S.tab === 'yard' ? '마당' : '상점');
     return h('div', { class: 'scr', style: 'padding-bottom:0' }, top, body, navView());
@@ -316,7 +316,7 @@
   function soonView(name) {
     return h('div', { class: 'card', style: 'text-align:center;margin-top:20px' },
       h('h2', null, name + '은(는) 곧 열려요!'),
-      h('p', null, '지금은 체크리스트를 먼저 쓰고, 포인트를 모아 두세요.'),
+      h('p', null, '지금은 체크리스트를 먼저 쓰고, 골드를 모아 두세요.'),
       h('div', { html: ART.avatar('dog', 'av') + ' ' + ART.avatar('cat', 'av') }));
   }
 
