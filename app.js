@@ -7,10 +7,12 @@
   var DEFAULT_URL = 'https://script.google.com/macros/s/AKfycby8zzaon944N2UXg3j8NrDyvGPtThakUkq68Ngjem04Myj2MqSJ7higVC8kO-KDkBXrmA/exec';
 
   /* ---------- 폰에 저장하는 작은 메모 ---------- */
+  // 연습 모드(주소 끝에 ?demo=1)에서는 진짜 설정(서버 주소·인증 번호·프로필)을 읽지도 쓰지도 않습니다.
+  var DEMO_MODE = /[?&]demo=1/.test(window.location.search);
   var LS = {
-    get: function (k) { try { return window.localStorage.getItem(k); } catch (e) { return null; } },
-    set: function (k, v) { try { window.localStorage.setItem(k, v); } catch (e) {} },
-    del: function (k) { try { window.localStorage.removeItem(k); } catch (e) {} }
+    get: function (k) { if (DEMO_MODE) return null; try { return window.localStorage.getItem(k); } catch (e) { return null; } },
+    set: function (k, v) { if (DEMO_MODE) return; try { window.localStorage.setItem(k, v); } catch (e) {} },
+    del: function (k) { if (DEMO_MODE) return; try { window.localStorage.removeItem(k); } catch (e) {} }
   };
 
   var S = {
@@ -60,6 +62,7 @@
     var body = { token: S.cfg.token, action: action };
     Object.keys(payload || {}).forEach(function (k) { body[k] = payload[k]; });
     if (S.date) body.date = S.date;   // 보고 있는 날짜(비어 있으면 서버가 오늘로 처리)
+    if (DEMO_MODE) return window.DEMO.call(action, body);   // 연습 모드: 가짜 서버
     return fetch(S.cfg.url, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },   // 사전 확인 요청 없이 보내려고 글자 형식으로 보냄
@@ -128,10 +131,11 @@
   function splashView() {
     return h('div', { class: 'scr splash' },
       h('div', { class: 'art', html: ART.splash() }),
-      h('div', { class: 'go' }, h('button', { class: 'wood wide', onclick: start }, '시작하기')));
+      h('div', { class: 'go' }, h('button', { class: 'wood wide', onclick: start }, DEMO_MODE ? '연습 시작하기' : '시작하기'),
+        DEMO_MODE ? null : h('button', { class: 'wood wide ghost', style: 'margin-top:10px', onclick: function () { window.location.href = window.location.pathname + '?demo=1'; } }, '연습해 보기')));
   }
   function start() {
-    if (!S.cfg.url || !S.cfg.token) { go('setup'); return; }
+    if (!DEMO_MODE && (!S.cfg.url || !S.cfg.token)) { go('setup'); return; }
     go('loading');
     loadState().then(function () {
       if (!userById(S.cfg.user)) { S.cfg.user = ''; LS.del('wj_user'); go('pick'); } else { go('main'); }
@@ -196,8 +200,24 @@
         h('h2', null, '설정'),
         h('p', null, '지금 프로필: ', u ? u.name : '(없음)'),
         h('div', { class: 'fld' }, h('button', { class: 'wood wide', onclick: function () { S.cfg.user = ''; LS.del('wj_user'); go('pick'); } }, '프로필 바꾸기')),
-        h('div', { class: 'fld' }, h('button', { class: 'wood wide', onclick: function () { S.setupMsg = ''; go('setup'); } }, '연결 다시 설정')),
+        DEMO_MODE ? demoTools() : h('div', { class: 'fld' }, h('button', { class: 'wood wide', onclick: function () { S.setupMsg = ''; go('setup'); } }, '연결 다시 설정')),
         h('div', { class: 'fld' }, h('button', { class: 'wood wide on', onclick: function () { go('main'); } }, '닫기'))));
+  }
+
+
+  /* ---------- 연습 모드 도구 ---------- */
+  function demoTools() {
+    function run(action, payload, msg, after) {
+      enqueue(function () { return api(action, payload || {}); }).then(function (st) {
+        S.state = st; if (after) after(); toast(msg); render();
+      }).catch(handleErr);
+    }
+    return h('div', null,
+      h('p', { class: 'small' }, '연습 모드예요. 여기서 한 일은 이 브라우저에만 저장되고 진짜 시트에는 들어가지 않아요.'),
+      h('div', { class: 'fld' }, h('button', { class: 'wood wide', onclick: function () { run('_nextDay', {}, '하루가 지났어요.', function () { S.date = ''; }); } }, '하루 지나기')),
+      h('div', { class: 'fld' }, h('button', { class: 'wood wide', onclick: function () { run('_giveGold', { amount: 100 }, '100골드를 받았어요.'); } }, '골드 +100')),
+      h('div', { class: 'fld' }, h('button', { class: 'wood wide', onclick: function () { if (window.confirm('연습 자료를 모두 지우고 처음부터 할까요?')) run('_reset', {}, '처음부터 다시 시작했어요.', function () { S.date = ''; }); } }, '연습 처음부터')),
+      h('div', { class: 'fld' }, h('button', { class: 'wood wide', onclick: function () { window.location.href = window.location.pathname; } }, '연습 끝내기')));
   }
 
   /* ---------- 메인(위·가운데·아래) ---------- */
@@ -205,6 +225,7 @@
     var items = allItems();
     var top = h('div', { class: 'tp' },
       h('span', { class: 'pill' }, (isToday() ? '오늘' : dateLabel(viewDate()).replace(/ \(.\)/, '')) + ' ' + doneCount(items) + '/' + items.length),
+      DEMO_MODE ? h('span', { class: 'pill dm' }, '연습') : null,
       h('span', { class: 'pill c' }, ((S.state && S.state.points) || 0).toLocaleString('ko-KR') + '골드'),
       h('button', { class: 'gear', 'aria-label': '설정', html: ART.GEAR, onclick: function () { go('settings'); } }));
     var body = S.tab === 'check' ? checkView() : S.tab === 'home' ? homeView() : soonView(S.tab === 'yard' ? '마당' : '상점');

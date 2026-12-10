@@ -1,0 +1,117 @@
+/* 연습 모드: 구글 시트 없이 이 폰 안에서만 움직이는 가짜 서버입니다.
+ * 진짜 서버(Code.gs)와 같은 요청·답 모양을 쓰므로, 화면이 똑같이 동작합니다.
+ * 연습 자료는 이 브라우저의 'wj_demo' 칸에만 저장되고 진짜 데이터와 섞이지 않습니다. */
+(function () {
+  'use strict';
+  var KEY = 'wj_demo';
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function realToday() { var d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  function addDays(ymd, n) { var t = new Date(ymd + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); }
+  function err(code, message) { var e = new Error(message); e.code = code; return e; }
+
+  function fresh() {
+    var t = realToday();
+    return {
+      today: t, seq: 10,
+      users: [{ id: 'A', name: '정현', pet: 'dog' }, { id: 'B', name: '친구', pet: 'cat' }],
+      items: [
+        { id: 'I1', userId: 'A', order: 1, text: '헬스 운동하기', active: true, created: addDays(t, -3) },
+        { id: 'I2', userId: 'A', order: 2, text: '물 2잔 마시기', active: true, created: addDays(t, -3) },
+        { id: 'I3', userId: 'A', order: 3, text: '책 10쪽 읽기', active: true, created: addDays(t, -3) },
+        { id: 'I4', userId: 'B', order: 1, text: '산책 20분', active: true, created: addDays(t, -3) },
+        { id: 'I5', userId: 'B', order: 2, text: '영양제 먹기', active: true, created: addDays(t, -3) }
+      ],
+      checks: {},        // { '2026-12-10': { I1: true } }
+      points: 0,
+      purchases: [],     // { id, userId, code, name, paid, slot, owned }
+      prices: (window.WJ_PRICES || [])
+    };
+  }
+  function load() { try { var j = JSON.parse(localStorage.getItem(KEY)); if (j && j.users) return j; } catch (e) {} return fresh(); }
+  function save(d) { try { localStorage.setItem(KEY, JSON.stringify(d)); } catch (e) {} }
+  function slotOf(code) { var p = String(code).split('.'); p.pop(); return p.join('.'); }
+
+  function dateArg(d, req) {
+    var x = req.date;
+    if (!x) return d.today;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(x)) throw err('BAD_REQUEST', '날짜 형식이 올바르지 않아요.');
+    if (x > d.today) throw err('BAD_REQUEST', '앞으로 올 날짜는 볼 수 없어요.');
+    if (x < '2020-01-01') throw err('BAD_REQUEST', '너무 오래된 날짜예요.');
+    return x;
+  }
+  function state(d, date) {
+    var n = d.items.filter(function (i) { return i.active; }).length;
+    var chk = d.checks[date] || {};
+    return JSON.parse(JSON.stringify({
+      today: d.today, date: date, users: d.users,
+      items: d.items.filter(function (i) { return i.active && (!i.created || i.created <= date); })
+        .sort(function (a, b) { return a.userId === b.userId ? a.order - b.order : (a.userId < b.userId ? -1 : 1); })
+        .map(function (i) { return { id: i.id, userId: i.userId, order: i.order, text: i.text, checked: !!chk[i.id] }; }),
+      points: d.points,
+      purchases: d.purchases.filter(function (p) { return p.owned; }),
+      prices: d.prices.map(function (p) { return { code: p.code, category: p.category, name: p.name, base: p.base, price: Math.max(1, Math.round(p.base * (n / 13))) }; }),
+      config: { baseCount: 13, monthCount: n, multiplier: n / 13, priceMonth: d.today.slice(0, 7) }
+    }));
+  }
+  function clean(t) {
+    var s = (typeof t === 'string') ? t.trim() : '';
+    var n = Array.from(s).length;
+    if (n < 1 || n > 30) throw err('BAD_REQUEST', '할 일은 1~30글자로 적어 주세요.');
+    if (/^[=+\-@]/.test(s)) throw err('BAD_REQUEST', '할 일 맨 앞에는 = + - @ 를 쓸 수 없어요.');
+    return s;
+  }
+  function own(d, req) {
+    var it = d.items.filter(function (i) { return i.id === req.itemId && i.active; })[0];
+    if (!it) throw err('NO_ITEM', '없어졌거나 지워진 항목이에요. 화면을 새로고침해 주세요.');
+    if (it.userId !== req.userId) throw err('NOT_OWNER', '내 항목만 고칠 수 있어요.');
+    return it;
+  }
+
+  function run(action, req) {
+    var d = load(), date = dateArg(d, req);
+    if (action === 'getState') { /* 읽기만 */ }
+    else if (action === 'setCheck') {
+      var it = own(d, req);
+      if (typeof req.checked !== 'boolean') throw err('BAD_REQUEST', '체크 값이 올바르지 않아요.');
+      if (it.created && it.created > date) throw err('BAD_REQUEST', '이 항목은 그날엔 아직 없었어요.');
+      var c = d.checks[date] = d.checks[date] || {};
+      if (!!c[it.id] !== req.checked) { c[it.id] = req.checked; d.points += req.checked ? 1 : -1; }
+    } else if (action === 'addItem') {
+      var text = clean(req.text), mine = d.items.filter(function (i) { return i.active && i.userId === req.userId; });
+      if (mine.length >= 200) throw err('FULL', '항목은 한 사람당 최대 200개까지예요.');
+      var o = 0; mine.forEach(function (i) { if (i.order > o) o = i.order; });
+      d.items.push({ id: 'I' + (d.seq++), userId: req.userId, order: o + 1, text: text, active: true, created: d.today });
+    } else if (action === 'renameItem') { own(d, req).text = clean(req.text); }
+    else if (action === 'deleteItem') { own(d, req).active = false; }
+    else if (action === 'buy') {
+      var pr = d.prices.filter(function (p) { return p.code === req.code; })[0];
+      if (!pr) throw err('NO_ITEM', '가격표에 없는 아이템이에요.');
+      var n = d.items.filter(function (i) { return i.active; }).length;
+      var cost = Math.max(1, Math.round(pr.base * (n / 13))), slot = slotOf(req.code);
+      var ex = d.purchases.filter(function (p) { return p.owned && p.slot === slot; })[0];
+      if (ex && ex.code === req.code) throw err('SAME', '이미 이 아이템을 쓰고 있어요.');
+      if (ex && req.replace !== true) throw err('OCCUPIED', '이 자리에는 이미 다른 아이템이 있어요. 바꾸려면 교체를 선택해 주세요.');
+      var refund = ex ? Math.floor(ex.paid / 2) : 0;
+      if (d.points + refund < cost) throw err('NO_POINTS', (cost - d.points - refund) + '골드가 부족해요.');
+      if (ex) { ex.owned = false; d.points += refund; }
+      d.points -= cost;
+      d.purchases.push({ id: 'P' + (d.seq++), userId: req.userId, code: pr.code, name: pr.name, paid: cost, slot: slot, owned: true });
+    } else if (action === 'sell') {
+      var t = d.purchases.filter(function (p) { return p.id === req.purchaseId && p.owned; })[0];
+      if (!t) throw err('NO_ITEM', '이미 팔았거나 없는 구매 기록이에요.');
+      t.owned = false; d.points += Math.floor(t.paid / 2);
+    } else if (action === '_nextDay') { d.today = addDays(d.today, 1); date = d.today; }
+    else if (action === '_reset') { d = fresh(); date = d.today; }
+    else if (action === '_giveGold') { d.points += Number(req.amount) || 0; }
+    else throw err('BAD_REQUEST', '알 수 없는 요청입니다.');
+    save(d);
+    return state(d, date);
+  }
+  window.DEMO = {
+    call: function (action, req) {
+      return new Promise(function (ok, no) {
+        setTimeout(function () { try { ok(run(action, req || {})); } catch (e) { no(e); } }, 60);
+      });
+    }
+  };
+})();
