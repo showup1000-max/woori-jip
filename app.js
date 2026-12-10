@@ -192,6 +192,16 @@
         }))));
   }
 
+
+  function soundBtn(label, key) {
+    var on = window.WJSND && window.WJSND.get()[key];
+    return h('div', { class: 'fld' }, h('button', { class: 'wood wide' + (on ? ' on' : ''), onclick: function () {
+      if (!window.WJSND) return;
+      if (key === 'sfx') window.WJSND.setSfx(!on); else window.WJSND.setBgm(!on);
+      render();
+    } }, label + ': ' + (on ? '켜짐' : '꺼짐')));
+  }
+
   /* ---------- 설정 ---------- */
   function settingsView() {
     var u = userById(S.cfg.user);
@@ -199,6 +209,7 @@
       h('div', { class: 'card', style: 'margin-top:12px' },
         h('h2', null, '설정'),
         h('p', null, '지금 프로필: ', u ? u.name : '(없음)'),
+        soundBtn('효과음', 'sfx'), soundBtn('배경음악', 'bgm'),
         h('div', { class: 'fld' }, h('button', { class: 'wood wide', onclick: function () { S.cfg.user = ''; LS.del('wj_user'); go('pick'); } }, '프로필 바꾸기')),
         DEMO_MODE ? demoTools() : h('div', { class: 'fld' }, h('button', { class: 'wood wide', onclick: function () { S.setupMsg = ''; go('setup'); } }, '연결 다시 설정')),
         h('div', { class: 'fld' }, h('button', { class: 'wood wide on', onclick: function () { go('main'); } }, '닫기'))));
