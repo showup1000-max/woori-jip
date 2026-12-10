@@ -1,0 +1,338 @@
+/* 우리집꾸미기 앱 (1단계: 처음 화면, 연결 설정, 프로필 고르기, 체크리스트, 홈)
+ * - 데이터는 구글 시트(앱스 스크립트 서버)에 저장됩니다.
+ * - 서버 주소와 인증 번호는 이 폰의 브라우저에만 저장되고, 코드에는 들어 있지 않습니다. */
+(function () {
+  'use strict';
+
+  /* ---------- 폰에 저장하는 작은 메모 ---------- */
+  var LS = {
+    get: function (k) { try { return window.localStorage.getItem(k); } catch (e) { return null; } },
+    set: function (k, v) { try { window.localStorage.setItem(k, v); } catch (e) {} },
+    del: function (k) { try { window.localStorage.removeItem(k); } catch (e) {} }
+  };
+
+  var S = {
+    cfg: { url: LS.get('wj_url') || '', token: LS.get('wj_token') || '', user: LS.get('wj_user') || '' },
+    state: null,        // 서버에서 받은 전체 상태
+    screen: 'splash',   // splash | loading | setup | pick | main | settings
+    tab: 'check',       // check | home | yard | shop
+    editing: false,
+    adding: false,
+    pending: 0,         // 서버에 보내는 중인 체크 개수
+    busy: false,
+    setupMsg: '',
+    q: Promise.resolve()
+  };
+
+  /* ---------- 화면 그리기 도우미 ---------- */
+  function append(el, kid) {
+    if (kid === null || kid === undefined || kid === false) return;
+    if (Array.isArray(kid)) { kid.forEach(function (k) { append(el, k); }); return; }
+    el.appendChild(typeof kid === 'object' ? kid : document.createTextNode(String(kid)));
+  }
+  function h(tag, props) {
+    var el = document.createElement(tag);
+    props = props || {};
+    Object.keys(props).forEach(function (k) {
+      var v = props[k];
+      if (k === 'class') el.className = v;
+      else if (k === 'html') el.innerHTML = v;
+      else if (k.indexOf('on') === 0) el.addEventListener(k.slice(2), v);
+      else if (v !== false && v !== null && v !== undefined) el.setAttribute(k, v);
+    });
+    for (var i = 2; i < arguments.length; i++) append(el, arguments[i]);
+    return el;
+  }
+  var toastTimer = null;
+  function toast(msg) {
+    var t = document.getElementById('toast');
+    t.textContent = msg;
+    t.className = 'show';
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.className = ''; }, 2600);
+  }
+
+  /* ---------- 서버와 이야기하기 ---------- */
+  function api(action, payload) {
+    var body = { token: S.cfg.token, action: action };
+    Object.keys(payload || {}).forEach(function (k) { body[k] = payload[k]; });
+    return fetch(S.cfg.url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },   // 사전 확인 요청 없이 보내려고 글자 형식으로 보냄
+      body: JSON.stringify(body),
+      redirect: 'follow'
+    }).then(function (r) { return r.json(); }).then(function (j) {
+      if (!j || !j.ok) {
+        var e = new Error((j && j.message) || '서버가 알 수 없는 답을 보냈어요.');
+        e.code = j && j.error;
+        throw e;
+      }
+      return j.data;
+    }, function () {
+      var e = new Error('인터넷 연결을 확인해 주세요.');
+      e.code = 'NETWORK';
+      throw e;
+    });
+  }
+  // 서버가 한 번에 한 가지씩만 저장하므로 요청을 줄 세워서 보냅니다.
+  function enqueue(fn) {
+    var p = S.q.then(fn);
+    S.q = p.catch(function () {});
+    return p;
+  }
+  function loadState() {
+    return enqueue(function () { return api('getState'); }).then(function (st) { S.state = st; return st; });
+  }
+  function handleErr(e) {
+    if (e && e.code === 'BAD_TOKEN') {
+      S.setupMsg = '인증 번호가 맞지 않아요. 다시 붙여 넣어 주세요.';
+      go('setup');
+      return;
+    }
+    toast((e && e.message) || '문제가 생겼어요.');
+  }
+
+  /* ---------- 자료 찾기 도우미 ---------- */
+  function userById(id) {
+    var us = (S.state && S.state.users) || [];
+    for (var i = 0; i < us.length; i++) if (us[i].id === id) return us[i];
+    return null;
+  }
+  function itemsOf(uid) {
+    return ((S.state && S.state.items) || []).filter(function (it) { return it.userId === uid; });
+  }
+  function doneCount(list) { return list.filter(function (it) { return it.checked; }).length; }
+  function allItems() { return (S.state && S.state.items) || []; }
+
+  /* ---------- 화면 이동 ---------- */
+  function go(screen) {
+    S.screen = screen;
+    if (screen !== 'main') { S.editing = false; S.adding = false; }
+    render();
+    window.scrollTo(0, 0);
+  }
+  function render() {
+    var app = document.getElementById('app');
+    app.innerHTML = '';
+    var fn = { splash: splashView, loading: loadingView, setup: setupView, pick: pickView, main: mainView, settings: settingsView }[S.screen];
+    app.appendChild(fn());
+    var ni = document.getElementById('ni');
+    if (ni) ni.focus();
+  }
+
+  /* ---------- 처음 화면 ---------- */
+  function splashView() {
+    return h('div', { class: 'scr splash' },
+      h('div', { class: 'art', html: ART.splash() }),
+      h('div', { class: 'go' }, h('button', { class: 'wood wide', onclick: start }, '시작하기')));
+  }
+  function start() {
+    if (!S.cfg.url || !S.cfg.token) { go('setup'); return; }
+    go('loading');
+    loadState().then(function () {
+      if (!userById(S.cfg.user)) { S.cfg.user = ''; LS.del('wj_user'); go('pick'); } else { go('main'); }
+    }).catch(function (e) {
+      if (e && e.code === 'BAD_TOKEN') { handleErr(e); return; }
+      S.setupMsg = (e && e.message) || '연결하지 못했어요.';
+      go('setup');
+    });
+  }
+  function loadingView() {
+    return h('div', { class: 'scr' }, h('div', { class: 'card', style: 'margin-top:40px;text-align:center' }, h('h2', null, '불러오는 중이에요…'), h('div', { html: ART.avatar('dog', 'av') + ' ' + ART.avatar('cat', 'av') })));
+  }
+
+  /* ---------- 연결 설정 (처음 한 번) ---------- */
+  function setupView() {
+    var url = h('input', { type: 'url', placeholder: 'https://script.google.com/macros/s/…/exec', value: S.cfg.url, autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false' });
+    var tok = h('input', { type: 'password', placeholder: '앱 인증 번호 (긴 글자)', value: S.cfg.token, autocomplete: 'off' });
+    var msg = h('p', { class: 'err' }, S.setupMsg);
+    var btn = h('button', { class: 'wood wide', onclick: function () {
+      var u = url.value.trim(), t = tok.value.trim();
+      if (u.indexOf('https://script.google.com/') !== 0) { msg.textContent = '주소가 https://script.google.com/ 으로 시작해야 해요.'; return; }
+      if (!t) { msg.textContent = '인증 번호를 붙여 넣어 주세요.'; return; }
+      btn.disabled = true; msg.textContent = '';
+      S.cfg.url = u; S.cfg.token = t;
+      loadState().then(function () {
+        LS.set('wj_url', u); LS.set('wj_token', t);
+        S.setupMsg = '';
+        go(userById(S.cfg.user) ? 'main' : 'pick');
+      }).catch(function (e) {
+        btn.disabled = false;
+        msg.textContent = e.code === 'BAD_TOKEN' ? '인증 번호가 맞지 않아요.' : (e.message || '연결하지 못했어요.');
+      });
+    } }, '연결 확인');
+    return h('div', { class: 'scr' },
+      h('div', { class: 'card' },
+        h('h2', null, '처음 한 번만 연결해요'),
+        h('p', { class: 'small' }, '구글 시트와 이어 주는 서버 주소와 인증 번호를 붙여 넣어 주세요. 이 폰에만 저장돼요.'),
+        h('div', { class: 'fld' }, h('label', null, '웹 앱 주소'), url),
+        h('div', { class: 'fld' }, h('label', null, '앱 인증 번호'), tok),
+        msg, btn));
+  }
+
+  /* ---------- 프로필 고르기 ---------- */
+  function pickView() {
+    var users = (S.state && S.state.users) || [];
+    return h('div', { class: 'scr' },
+      h('div', { class: 'card', style: 'margin-top:20px' },
+        h('h2', null, '누구세요?'),
+        h('p', { class: 'small' }, '이 폰에서 쓸 프로필을 골라 주세요. 내 프로필의 체크리스트만 고칠 수 있어요.'),
+        h('div', { class: 'row', style: 'margin-top:12px' }, users.map(function (u) {
+          return h('button', { class: 'pf', onclick: function () {
+            S.cfg.user = u.id; LS.set('wj_user', u.id); S.tab = 'check'; go('main');
+          } }, h('span', { html: ART.avatar(u.pet) }), u.name);
+        }))));
+  }
+
+  /* ---------- 설정 ---------- */
+  function settingsView() {
+    var u = userById(S.cfg.user);
+    return h('div', { class: 'scr' },
+      h('div', { class: 'card', style: 'margin-top:12px' },
+        h('h2', null, '설정'),
+        h('p', null, '지금 프로필: ', u ? u.name : '(없음)'),
+        h('div', { class: 'fld' }, h('button', { class: 'wood wide', onclick: function () { S.cfg.user = ''; LS.del('wj_user'); go('pick'); } }, '프로필 바꾸기')),
+        h('div', { class: 'fld' }, h('button', { class: 'wood wide', onclick: function () { S.setupMsg = ''; go('setup'); } }, '연결 다시 설정')),
+        h('div', { class: 'fld' }, h('button', { class: 'wood wide on', onclick: function () { go('main'); } }, '닫기'))));
+  }
+
+  /* ---------- 메인(위·가운데·아래) ---------- */
+  function mainView() {
+    var items = allItems();
+    var top = h('div', { class: 'tp' },
+      h('span', { class: 'pill' }, '오늘 ' + doneCount(items) + '/' + items.length),
+      h('span', { class: 'pill c' }, ((S.state && S.state.points) || 0).toLocaleString('ko-KR') + ' P'),
+      h('button', { class: 'gear', 'aria-label': '설정', html: ART.GEAR, onclick: function () { go('settings'); } }));
+    var body = S.tab === 'check' ? checkView() : S.tab === 'home' ? homeView() : soonView(S.tab === 'yard' ? '마당' : '상점');
+    return h('div', { class: 'scr', style: 'padding-bottom:0' }, top, body, navView());
+  }
+  function navView() {
+    var names = ['체크', '홈', '마당', '상점'], keys = ['check', 'home', 'yard', 'shop'];
+    return h('div', { class: 'nv' }, names.map(function (n, i) {
+      return h('button', { class: 'wood' + (S.tab === keys[i] ? ' on' : ''), onclick: function () {
+        S.tab = keys[i]; S.editing = false; S.adding = false; render();
+      }, html: ART.icon(n) + '<span>' + n + '</span>' });
+    }));
+  }
+
+  /* ---------- 체크 화면 ---------- */
+  function checkView() {
+    var me = userById(S.cfg.user);
+    var wrap = h('div', null);
+    if (!me) return wrap;
+    wrap.appendChild(panel(me, true));
+    (S.state.users || []).forEach(function (u) { if (u.id !== me.id) wrap.appendChild(panel(u, false)); });
+    return wrap;
+  }
+  function panel(u, mine) {
+    var list = itemsOf(u.id), d = doneCount(list), n = list.length;
+    var head = h('div', { class: 'ph' },
+      h('span', { html: ART.avatar(u.pet, 'av') }),
+      h('div', { class: 'nm' }, u.name, mine ? h('span', { class: 'bd' }, '나') : null),
+      h('div', null, d + '/' + n),
+      mine ? h('button', { class: 'wood sm' + (S.editing ? ' on' : ''), onclick: function () { S.editing = !S.editing; S.adding = false; render(); } }, S.editing ? '완료' : '고치기')
+           : h('span', { class: 'lk', html: ART.LOCK + '보기만' }));
+    var bar = h('div', { class: 'bar' }, h('i', { style: 'width:' + (n ? Math.round(100 * d / n) : 0) + '%' }));
+    var rows = list.map(function (it) { return row(it, mine); });
+    if (!n) rows = [h('div', { class: 'empty' }, mine ? '아직 할 일이 없어요. 아래에서 추가해 보세요!' : '아직 할 일이 없어요.')];
+    var box = h('div', { class: 'pn ' + (mine ? 'mine' : 'other') }, head, bar, h('div', { class: 'ls' }, rows));
+    if (mine) box.appendChild(addRow());
+    return box;
+  }
+  function row(it, mine) {
+    var cb = h('button', { class: 'cb' + (it.checked ? ' on' : ''), 'aria-label': '체크', html: ART.CHECK, onclick: function () { toggle(it); } });
+    if (mine && S.editing) {
+      var inp = h('input', { value: it.text, maxlength: '30', onchange: function () { rename(it, inp.value); } });
+      return h('div', { class: 'rw' }, cb, inp, h('button', { class: 'tr', 'aria-label': '지우기', html: ART.TRASH, onclick: function () { remove(it); } }));
+    }
+    return h('div', { class: 'rw' }, cb, h('span', { class: 'tx' + (it.checked ? ' dn' : '') }, it.text));
+  }
+  function addRow() {
+    if (!S.adding) return h('div', { class: 'ad' }, h('button', { class: 'addb', onclick: function () { S.adding = true; S.editing = false; render(); } }, '+ 할 일 추가'));
+    var inp = h('input', { id: 'ni', placeholder: '새 할 일', maxlength: '30', onkeydown: function (e) { if (e.key === 'Enter') doAdd(inp.value); } });
+    return h('div', { class: 'ad' }, inp,
+      h('button', { class: 'wood sm on', onclick: function () { doAdd(inp.value); } }, '추가'),
+      h('button', { class: 'wood sm', onclick: function () { S.adding = false; render(); } }, '취소'));
+  }
+
+  /* ---------- 체크·추가·고치기·지우기 ---------- */
+  function toggle(it) {
+    var owner = userById(it.userId);
+    if (it.userId !== S.cfg.user) { toast((owner ? owner.name : '상대') + '님의 목록은 볼 수만 있어요.'); return; }
+    var want = !it.checked;
+    it.checked = want;
+    S.state.points += want ? 1 : -1;
+    S.pending++;
+    render();
+    enqueue(function () { return api('setCheck', { userId: S.cfg.user, itemId: it.id, checked: want }); }).then(function (st) {
+      S.pending--;
+      if (S.pending === 0) { S.state = st; render(); }
+    }).catch(function (e) {
+      S.pending--;
+      handleErr(e);
+      loadState().then(render).catch(function () {});   // 실패하면 서버 기준으로 되돌림
+    });
+  }
+  function mutate(action, payload, okMsg) {
+    if (S.busy) return;
+    S.busy = true;
+    enqueue(function () { return api(action, Object.assign({ userId: S.cfg.user }, payload)); }).then(function (st) {
+      S.state = st; S.busy = false;
+      if (okMsg) toast(okMsg);
+      render();
+    }).catch(function (e) {
+      S.busy = false; handleErr(e);
+      loadState().then(render).catch(function () {});
+    });
+  }
+  function doAdd(text) {
+    text = (text || '').trim();
+    if (!text) { toast('내용을 적어 주세요.'); return; }
+    S.adding = false;
+    mutate('addItem', { text: text }, '추가했어요!');
+  }
+  function rename(it, text) {
+    text = (text || '').trim();
+    if (!text) { toast('내용을 비워 둘 수 없어요.'); render(); return; }
+    mutate('renameItem', { itemId: it.id, text: text }, '바꿨어요.');
+  }
+  function remove(it) {
+    if (!window.confirm('"' + it.text + '" 항목을 지울까요?')) return;
+    mutate('deleteItem', { itemId: it.id }, '지웠어요.');
+  }
+
+  /* ---------- 홈 ---------- */
+  function homeView() {
+    var items = allItems(), d = doneCount(items), n = items.length;
+    return h('div', null,
+      h('div', { class: 'yard', html: ART.yard(d === n && n > 0 ? '모두 해냈어요!' : '오늘도 화이팅!') }),
+      h('div', { class: 'card' },
+        h('h2', null, '오늘 체크 ' + d + '/' + n),
+        h('div', { class: 'prog' }, h('i', { style: 'width:' + (n ? Math.round(100 * d / n) : 0) + '%' })),
+        h('button', { class: 'wood wide', onclick: function () { S.tab = 'check'; render(); } }, '체크하러 가기')));
+  }
+  function soonView(name) {
+    return h('div', { class: 'card', style: 'text-align:center;margin-top:20px' },
+      h('h2', null, name + '은(는) 곧 열려요!'),
+      h('p', null, '지금은 체크리스트를 먼저 쓰고, 포인트를 모아 두세요.'),
+      h('div', { html: ART.avatar('dog', 'av') + ' ' + ART.avatar('cat', 'av') }));
+  }
+
+  /* ---------- 새로 받아오기 (상대 체크가 보이게) ---------- */
+  function typing() {
+    var a = document.activeElement;
+    return a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA');
+  }
+  function refresh() {
+    if (S.screen !== 'main' || S.adding || S.editing || S.busy || S.pending > 0 || typing()) return;
+    loadState().then(function () { if (S.screen === 'main' && !typing()) render(); }).catch(function () {});
+  }
+  setInterval(refresh, 30000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) refresh(); });
+
+  /* ---------- 시작 ---------- */
+  render();
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
+  }
+})();
