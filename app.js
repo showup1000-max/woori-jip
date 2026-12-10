@@ -19,6 +19,7 @@
     cfg: { url: LS.get('wj_url') || DEFAULT_URL, token: LS.get('wj_token') || '', user: LS.get('wj_user') || '' },
     state: null,        // 서버에서 받은 전체 상태
     date: '',           // 보고 있는 날짜 (비어 있으면 오늘)
+    loginDay: '',       // 접속 보너스를 확인한 날짜
     screen: 'splash',   // splash | loading | setup | pick | main | settings
     tab: 'check',       // check | home | yard | shop
     editing: false,
@@ -88,7 +89,18 @@
     return p;
   }
   function loadState() {
-    return enqueue(function () { return api('getState'); }).then(function (st) { S.state = st; return st; });
+    return enqueue(function () { return api('getState'); }).then(function (st) { S.state = st; return claimLogin(st); });
+  }
+  // 접속 보너스: 사람마다 하루 1번. 서버가 이미 줬으면 bonus가 0으로 와요. (옛 서버라서 실패하면 조용히 넘어감)
+  function claimLogin(st) {
+    var key = S.cfg.user + '|' + st.today;
+    if (!S.cfg.user || !userById(S.cfg.user) || S.loginDay === key) return Promise.resolve(st);
+    S.loginDay = key;
+    return enqueue(function () { return api('login', { userId: S.cfg.user }); }).then(function (st2) {
+      S.state = st2;
+      if (st2.bonus) { toast('접속 보너스 +1골드!'); if (window.WJSND) window.WJSND.bonus(); }
+      return st2;
+    }).catch(function () { return st; });
   }
   function handleErr(e) {
     if (e && e.code === 'BAD_TOKEN') {
@@ -187,7 +199,7 @@
         h('p', { class: 'small' }, '이 폰에서 쓸 프로필을 골라 주세요. 내 프로필의 체크리스트만 고칠 수 있어요.'),
         h('div', { class: 'row', style: 'margin-top:12px' }, users.map(function (u) {
           return h('button', { class: 'pf', onclick: function () {
-            S.cfg.user = u.id; LS.set('wj_user', u.id); S.tab = 'check'; go('main');
+            S.cfg.user = u.id; LS.set('wj_user', u.id); S.tab = 'check'; claimLogin(S.state).then(function () { go('main'); });
           } }, h('span', { html: ART.avatar(u.pet) }), u.name);
         }))));
   }
@@ -220,7 +232,8 @@
   function demoTools() {
     function run(action, payload, msg, after) {
       enqueue(function () { return api(action, payload || {}); }).then(function (st) {
-        S.state = st; if (after) after(); toast(msg); render();
+        S.state = st; if (after) after();
+        return claimLogin(st).then(function (st2) { if (!st2.bonus) toast(msg); render(); });
       }).catch(handleErr);
     }
     return h('div', null,

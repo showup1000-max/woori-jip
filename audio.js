@@ -94,7 +94,13 @@
     else if (started) { ensure(); startBgm(); }
   });
 
+  function bonus() {   // 접속 보너스: 밝은 세 음
+    if (!pref.sfx || !ensure()) return;
+    var t = ctx.currentTime + 0.05;
+    tone(784, t, 0.14, 0.11, 'sine'); tone(1046.5, t + 0.1, 0.14, 0.11, 'sine'); tone(1318.5, t + 0.2, 0.32, 0.11, 'sine');
+  }
   window.WJSND = {
+    bonus: bonus,
     get: function () { return { sfx: pref.sfx, bgm: pref.bgm }; },
     setSfx: function (v) { pref.sfx = !!v; savePref(); if (v) tick(); },
     setBgm: function (v) { pref.bgm = !!v; savePref(); if (v) startBgm(); else stopBgm(); }

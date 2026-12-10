@@ -68,7 +68,7 @@
   }
 
   function run(action, req) {
-    var d = load(), date = dateArg(d, req);
+    var d = load(), date = dateArg(d, req), bonus = 0;
     if (action === 'getState') { /* 읽기만 */ }
     else if (action === 'setCheck') {
       var it = own(d, req);
@@ -100,12 +100,17 @@
       var t = d.purchases.filter(function (p) { return p.id === req.purchaseId && p.owned; })[0];
       if (!t) throw err('NO_ITEM', '이미 팔았거나 없는 구매 기록이에요.');
       t.owned = false; d.points += Math.floor(t.paid / 2);
+    } else if (action === 'login') {
+      d.logins = d.logins || {};
+      var lk = req.userId + '|' + d.today;
+      if (!d.logins[lk]) { d.logins[lk] = true; d.points += 1; bonus = 1; }
     } else if (action === '_nextDay') { d.today = addDays(d.today, 1); date = d.today; }
     else if (action === '_reset') { d = fresh(); date = d.today; }
     else if (action === '_giveGold') { d.points += Number(req.amount) || 0; }
     else throw err('BAD_REQUEST', '알 수 없는 요청입니다.');
     save(d);
-    return state(d, date);
+    var out = state(d, date); out.bonus = bonus;
+    return out;
   }
   window.DEMO = {
     call: function (action, req) {
