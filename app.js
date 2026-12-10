@@ -3,6 +3,8 @@
  * - 서버 주소와 인증 번호는 이 폰의 브라우저에만 저장되고, 코드에는 들어 있지 않습니다. */
 (function () {
   'use strict';
+  // 서버 주소는 비밀이 아니라서 미리 넣어 둡니다. 인증 번호는 넣지 않습니다.
+  var DEFAULT_URL = 'https://script.google.com/macros/s/AKfycby8zzaon944N2UXg3j8NrDyvGPtThakUkq68Ngjem04Myj2MqSJ7higVC8kO-KDkBXrmA/exec';
 
   /* ---------- 폰에 저장하는 작은 메모 ---------- */
   var LS = {
@@ -12,7 +14,7 @@
   };
 
   var S = {
-    cfg: { url: LS.get('wj_url') || '', token: LS.get('wj_token') || '', user: LS.get('wj_user') || '' },
+    cfg: { url: LS.get('wj_url') || DEFAULT_URL, token: LS.get('wj_token') || '', user: LS.get('wj_user') || '' },
     state: null,        // 서버에서 받은 전체 상태
     screen: 'splash',   // splash | loading | setup | pick | main | settings
     tab: 'check',       // check | home | yard | shop
