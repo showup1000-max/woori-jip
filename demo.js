@@ -27,7 +27,7 @@
       prices: (window.WJ_PRICES || [])
     };
   }
-  function load() { try { var j = JSON.parse(localStorage.getItem(KEY)); if (j && j.users) return j; } catch (e) {} return fresh(); }
+  function load() { try { var j = JSON.parse(localStorage.getItem(KEY)); if (j && j.users) { j.prices = (window.WJ_PRICES || []); return j; } } catch (e) {} return fresh(); }
   function save(d) { try { localStorage.setItem(KEY, JSON.stringify(d)); } catch (e) {} }
   function slotOf(code) { var p = String(code).split('.'); p.pop(); return p.join('.'); }
 

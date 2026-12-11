@@ -23,6 +23,7 @@
     screen: 'splash',   // splash | loading | setup | pick | main | settings
     tab: 'check',       // check | home | yard | shop
     editing: false,
+    sheet: '',          // 열려 있는 물건 창 (자리 이름)
     adding: false,
     pending: 0,         // 서버에 보내는 중인 체크 개수
     busy: false,
@@ -252,8 +253,8 @@
       DEMO_MODE ? h('span', { class: 'pill dm' }, '연습') : null,
       h('span', { class: 'pill c' }, ((S.state && S.state.points) || 0).toLocaleString('ko-KR') + '골드'),
       h('button', { class: 'gear', 'aria-label': '설정', html: ART.GEAR, onclick: function () { go('settings'); } }));
-    var body = S.tab === 'check' ? checkView() : S.tab === 'home' ? homeView() : soonView(S.tab === 'yard' ? '마당' : '상점');
-    return h('div', { class: 'scr', style: 'padding-bottom:0' }, top, body, navView());
+    var body = S.tab === 'check' ? checkView() : S.tab === 'home' ? homeView() : S.tab === 'yard' ? yardView() : shopView();
+    return h('div', { class: 'scr', style: 'padding-bottom:0' }, top, body, navView(), S.sheet ? sheetView() : null);
   }
   function navView() {
     var names = ['체크', '홈', '마당', '상점'], keys = ['check', 'home', 'yard', 'shop'];
@@ -391,12 +392,125 @@
   function homeView() {
     var items = allItems(), d = doneCount(items), n = items.length;
     return h('div', null,
-      h('div', { class: 'yard', html: ART.yard(d === n && n > 0 ? '모두 해냈어요!' : '오늘도 화이팅!') }),
+      (function () {
+        var map = {}, ob = ownedBySlot();
+        Object.keys(ob).forEach(function (k) { map[k] = ob[k].tier; });
+        var hasAny = Object.keys(map).length > 0;
+        if (!hasAny) return h('div', { class: 'yard', html: ART.yard(d === n && n > 0 ? '모두 해냈어요!' : '오늘도 화이팅!') });
+        var b = h('div', { class: 'yardbox', html: CAT.yardSvg(map) });
+        b.addEventListener('click', function () { S.tab = 'yard'; render(); });
+        return b;
+      })(),
       h('div', { class: 'card' },
         h('h2', null, '오늘 체크 ' + d + '/' + n),
         h('div', { class: 'prog' }, h('i', { style: 'width:' + (n ? Math.round(100 * d / n) : 0) + '%' })),
-        h('button', { class: 'wood wide', onclick: function () { S.tab = 'check'; render(); } }, '체크하러 가기')));
+        h('button', { class: 'wood wide', onclick: function () { S.tab = 'check'; render(); } }, '체크하러 가기')),
+      pctCard());
   }
+
+  /* ---------- 꾸미기: 마당·상점·설치율 ---------- */
+  function priceIdx() {
+    var m = {};
+    ((S.state && S.state.prices) || []).forEach(function (p) { m[p.code] = p; });
+    return m;
+  }
+  function slotOfCode(code) { var a = code.split('.'); var t = +a.pop(); return { slot: a.join('.'), tier: t }; }
+  function ownedBySlot() {   // 자리 → { tier, purchase }
+    var m = {};
+    ((S.state && S.state.purchases) || []).forEach(function (p) { var x = slotOfCode(p.code); m[x.slot] = { tier: x.tier, purchase: p }; });
+    return m;
+  }
+  function placePct(place) {   // 설치율 = 가진 물건의 기본가 합 ÷ 최고가 합
+    var idx = priceIdx(), total = 0, own = 0;
+    if (!place.ready) return { pct: 0, own: 0, total: place.budget };
+    Object.keys(idx).forEach(function (c) {
+      var p = idx[c];
+      if (place.cats.indexOf(p.category) < 0) return;
+      if (/\.3$/.test(c)) total += p.base;
+    });
+    ((S.state && S.state.purchases) || []).forEach(function (pu) {
+      var p = idx[pu.code];
+      if (p && place.cats.indexOf(p.category) >= 0) own += p.base;
+    });
+    return { pct: total ? Math.min(100, Math.round(100 * own / total)) : 0, own: own, total: total };
+  }
+  function allPct() {
+    var own = 0, total = 0;
+    CAT.PLACES.forEach(function (pl) { var r = placePct(pl); own += r.own; total += r.total; });
+    return total ? Math.round(100 * own / total) : 0;
+  }
+  function pctBar(label, r, ready) {
+    return h('div', { class: 'pr' },
+      h('div', { class: 'pt' }, h('span', null, label), h('b', null, ready === false ? '준비 중' : r.pct + '%')),
+      h('div', { class: 'prog' }, h('i', { style: 'width:' + (ready === false ? 0 : r.pct) + '%' })));
+  }
+  function pctCard() {
+    var kids = [h('h2', null, '우리집 설치율 ' + allPct() + '%')];
+    CAT.PLACES.forEach(function (pl) { kids.push(pctBar(pl.name, placePct(pl), pl.ready !== false)); });
+    return h('div', { class: 'card' }, kids);
+  }
+  function yardView() {
+    var map = {}, ob = ownedBySlot();
+    Object.keys(ob).forEach(function (k) { map[k] = ob[k].tier; });
+    var box = h('div', { class: 'yardbox', html: CAT.yardSvg(map) });
+    box.addEventListener('click', function (e) {
+      var el = e.target.closest ? e.target.closest('[data-slot]') : null;
+      if (el) { S.sheet = el.getAttribute('data-slot'); render(); }
+    });
+    var yp = placePct(CAT.PLACES[0]);
+    return h('div', null,
+      h('div', { class: 'card', style: 'padding:8px 12px' }, pctBar('우리 마당 설치율', yp)),
+      box,
+      h('p', { class: 'small', style: 'text-align:center' }, '점선 자리나 물건을 눌러 사고 팔 수 있어요.'));
+  }
+  function shopView() {
+    var ob = ownedBySlot(), idx = priceIdx(), rows = [];
+    CAT.YARD.forEach(function (sl) {
+      var slot = 'yard.' + sl.id, cur = ob[slot], first = idx[slot + '.1'];
+      rows.push(h('button', { class: 'srow', onclick: function () { S.sheet = slot; render(); } },
+        h('span', { class: 'sn' }, sl.name),
+        h('span', { class: 'ss' }, cur ? (sl.t[cur.tier - 1] + ' (' + cur.tier + '/3)') : '비어 있음'),
+        h('b', null, first ? first.price + '골드~' : '')));
+    });
+    var fo = 0; for (var i = 1; i <= 40; i++) if (ob['fence.' + (i < 10 ? '0' + i : i)]) fo++;
+    var others = CAT.PLACES.slice(1).map(function (pl) { return pctBar(pl.name + ' (예산 ' + pl.budget + '골드)', placePct(pl), false); });
+    return h('div', null,
+      h('div', { class: 'card' }, h('h2', null, '마당 상점'), h('p', { class: 'small' }, '울타리 ' + fo + '/40칸 · 울타리는 마당 화면에서 칸을 눌러 사요.'), rows),
+      h('div', { class: 'card' }, h('h2', null, '다른 구역'), h('p', { class: 'small' }, '거실·부엌 등은 곧 열려요.'), others));
+  }
+  function sheetView() {
+    var slot = S.sheet, info = CAT.slotInfo(slot);
+    if (!info) { S.sheet = ''; return null; }
+    var idx = priceIdx(), cur = ownedBySlot()[slot], pts = (S.state && S.state.points) || 0;
+    function close() { S.sheet = ''; render(); }
+    var cards = [1, 2, 3].map(function (t) {
+      var code = slot + '.' + t, pr = idx[code], isCur = cur && cur.tier === t;
+      if (!pr) return null;
+      var refund = cur ? Math.floor(cur.purchase.paid / 2) : 0, need = pr.price - refund;
+      var label = isCur ? '사용 중' : cur ? '바꾸기 (' + (need >= 0 ? '+' + need : need) + ')' : '사기';
+      return h('div', { class: 'tc' + (isCur ? ' cur' : '') },
+        h('div', { html: CAT.preview(slot, t) }),
+        h('div', { class: 'tn' }, info.tiers[t - 1]),
+        h('div', { class: 'tp2' }, pr.price + '골드'),
+        h('button', { class: 'wood sm2' + (isCur ? '' : ' on'), disabled: isCur ? 'disabled' : null, onclick: function () {
+          if (isCur) return;
+          if (pts < need) { toast((need - pts) + '골드가 더 필요해요.'); return; }
+          S.sheet = '';
+          mutate('buy', { code: code, replace: !!cur }, cur ? '바꿨어요!' : '샀어요!');
+        } }, label));
+    });
+    var sell = cur ? h('button', { class: 'wood wide', style: 'margin-top:10px', onclick: function () {
+      if (!window.confirm('팔면 ' + Math.floor(cur.purchase.paid / 2) + '골드를 돌려받아요 (산 가격의 절반). 팔까요?')) return;
+      S.sheet = '';
+      mutate('sell', { purchaseId: cur.purchase.id }, Math.floor(cur.purchase.paid / 2) + '골드를 받았어요.');
+    } }, '팔기 (+' + Math.floor(cur.purchase.paid / 2) + '골드)') : null;
+    return h('div', { class: 'sheetbg', onclick: function (e) { if (e.target === e.currentTarget) close(); } },
+      h('div', { class: 'sheet' },
+        h('div', { class: 'sh' }, h('h2', null, info.name), h('button', { class: 'x', 'aria-label': '닫기', onclick: close }, '✕')),
+        h('p', { class: 'small' }, '내 골드 ' + pts.toLocaleString('ko-KR') + ' · 바꾸면 기존 것은 산 가격의 절반을 돌려받아요.'),
+        h('div', { class: 'tcs' }, cards), sell));
+  }
+
   function soonView(name) {
     return h('div', { class: 'card', style: 'text-align:center;margin-top:20px' },
       h('h2', null, name + '은(는) 곧 열려요!'),
