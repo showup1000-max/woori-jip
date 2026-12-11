@@ -4,20 +4,24 @@ var ART = (function () {
   var S = 'stroke="' + K + '" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"';
 
   /* ---------- 동물 (발바닥 가운데 아래가 기준점) ---------- */
+  function wag(cx, cy, from, to, dur) {   // 꼬리·머리가 살짝 움직이는 애니메이션
+    return '<animateTransform attributeName="transform" type="rotate" values="' + from + ' ' + cx + ' ' + cy + ';' + to + ' ' + cx + ' ' + cy + ';' + from + ' ' + cx + ' ' + cy + '" dur="' + dur + 's" repeatCount="indefinite" calcMode="spline" keyTimes="0;.5;1" keySplines=".45 0 .55 1;.45 0 .55 1"/>';
+  }
   function dogBody() {
-    return '<path d="M-22 -22Q-36 -30 -27 -42" fill="none" stroke-width="9"/><path d="M-22 -22Q-36 -30 -27 -42" fill="none" stroke="#E0963F" stroke-width="5"/>' +
+    return '<g>' + wag(-22, -22, -10, 14, 0.7) + '<path d="M-22 -22Q-36 -30 -27 -42" fill="none" stroke-width="9"/><path d="M-22 -22Q-36 -30 -27 -42" fill="none" stroke="#E0963F" stroke-width="5"/></g>' +
       '<rect x="-16" y="-10" width="9" height="10" rx="3" fill="#E0963F"/><rect x="6" y="-10" width="9" height="10" rx="3" fill="#E0963F"/>' +
-      '<ellipse cx="-2" cy="-17" rx="22" ry="13" fill="#E0963F"/><circle cx="18" cy="-32" r="13" fill="#E0963F"/>' +
+      '<ellipse cx="-2" cy="-17" rx="22" ry="13" fill="#E0963F"/>' +
+      '<g>' + wag(8, -24, -3, 4, 2.4) + '<circle cx="18" cy="-32" r="13" fill="#E0963F"/>' +
       '<polygon points="9,-40 11,-56 21,-43" fill="#C9782A"/><polygon points="20,-43 28,-55 30,-39" fill="#C9782A"/>' +
-      '<ellipse cx="28" cy="-28" rx="8" ry="6" fill="#FFF0D6"/><circle cx="34" cy="-30" r="2.5" fill="' + K + '"/><circle cx="21" cy="-35" r="2" fill="' + K + '" stroke="none"/>';
+      '<ellipse cx="28" cy="-28" rx="8" ry="6" fill="#FFF0D6"/><circle cx="34" cy="-30" r="2.5" fill="' + K + '"/><circle cx="21" cy="-35" r="2" fill="' + K + '" stroke="none"/></g>';
   }
   function catBody() {
-    return '<path d="M-16 -14Q-36 -18 -29 -42" fill="none" stroke-width="9"/><path d="M-16 -14Q-36 -18 -29 -42" fill="none" stroke="#F2A650" stroke-width="5"/>' +
+    return '<g>' + wag(-16, -14, -9, 12, 1.1) + '<path d="M-16 -14Q-36 -18 -29 -42" fill="none" stroke-width="9"/><path d="M-16 -14Q-36 -18 -29 -42" fill="none" stroke="#F2A650" stroke-width="5"/></g>' +
       '<rect x="-12" y="-10" width="8" height="10" rx="3" fill="#F2A650"/><rect x="6" y="-10" width="8" height="10" rx="3" fill="#F2A650"/>' +
       '<ellipse cx="0" cy="-14" rx="17" ry="13" fill="#F2A650"/><path d="M-6 -26V-20M2 -27V-20M10 -25V-19" stroke="#D9822B" stroke-width="2.5" fill="none"/>' +
-      '<polygon points="5,-38 8,-54 17,-40" fill="#F2A650"/><polygon points="16,-40 25,-54 27,-36" fill="#F2A650"/><circle cx="15" cy="-30" r="12" fill="#F2A650"/>' +
+      '<g>' + wag(10, -22, 3, -4, 2.8) + '<polygon points="5,-38 8,-54 17,-40" fill="#F2A650"/><polygon points="16,-40 25,-54 27,-36" fill="#F2A650"/><circle cx="15" cy="-30" r="12" fill="#F2A650"/>' +
       '<circle cx="19" cy="-32" r="2" fill="' + K + '" stroke="none"/><circle cx="10" cy="-32" r="2" fill="' + K + '" stroke="none"/>' +
-      '<polygon points="15,-27 18,-27 16.5,-25" fill="#E4577A" stroke="none"/><path d="M22 -26H30M22 -24L30 -22" stroke-width="1.3" fill="none"/>';
+      '<polygon points="15,-27 18,-27 16.5,-25" fill="#E4577A" stroke="none"/><path d="M22 -26H30M22 -24L30 -22" stroke-width="1.3" fill="none"/></g>';
   }
   function pet(kind, x, y, s) {
     return '<g transform="translate(' + x + ',' + y + ') scale(' + (s || 1) + ')" ' + S.replace('stroke-width="2.5"', 'stroke-width="2.2"') + '>' + (kind === 'cat' ? catBody() : dogBody()) + '</g>';
