@@ -96,15 +96,15 @@ var ART = (function () {
     s += '<circle cx="258" cy="36" r="18" fill="#FFD84D"/><path d="M258 6V12M258 60V66M228 36H234M282 36H288" stroke-width="3"/><ellipse cx="56" cy="30" rx="30" ry="11" fill="#fff"/><ellipse cx="82" cy="22" rx="20" ry="9" fill="#fff"/><ellipse cx="190" cy="52" rx="24" ry="8" fill="#fff"/>';
     s += sh(150, 158, 86) + G(150, 156, 1, F.house) + G(40, 158, .95, TREE) + G(262, 158, .75, TREE) + flower(92, 150, '#F59BB5') + flower(208, 150, '#FFE066') + flower(110, 148, '#fff') + flower(190, 148, '#F59BB5');
     s += '<path d="M10 160H290" stroke-width="3"/>' + G(22, 186, 1, F.clock) + G(246, 172, 1, F.frame);
-    s += '<rect x="16" y="198" width="268" height="150" rx="52" fill="#fff" fill-opacity=".78" stroke-dasharray="10 7"/>' + star(30, 214, .9, '#FFD84D') + star(272, 332, 1, '#FFD84D') + heart(270, 214, .9, '#F59BB5') + heart(30, 330, .9, '#F59BB5') + '</g>';
+    s += '<rect x="16" y="182" width="268" height="150" rx="52" fill="#fff" fill-opacity=".78" stroke-dasharray="10 7"/>' + star(30, 198, .9, '#FFD84D') + star(272, 316, 1, '#FFD84D') + heart(270, 198, .9, '#F59BB5') + heart(30, 314, .9, '#F59BB5') + '</g>';
     var c1 = ['체', '크', '리', '스', '트', '로'], col1 = ['#E4577A', '#F59E0B', '#3FA76A', '#3D8BD9', '#9B59D0', '#E4577A'], w1 = [0, -5, 3, -4, 4, -2], r1 = [-8, 5, -4, 7, -6, 4];
-    for (var i = 0; i < 6; i++) s += ch(c1[i], 150 + (i - 2.5) * 30, 236 + w1[i], 28, r1[i], col1[i]);
+    for (var i = 0; i < 6; i++) s += ch(c1[i], 150 + (i - 2.5) * 30, 220 + w1[i], 28, r1[i], col1[i]);
     var c2 = ['집', '꾸', '미', '기'], x2 = [56, 128, 186, 244], col2 = ['#E4577A', '#3D8BD9', '#F59E0B', '#3FA76A'], w2 = [0, -8, 4, -6], r2 = [-7, 6, -5, 8], z2 = [68, 72, 66, 74];
-    for (var j = 0; j < 4; j++) s += ch(c2[j], x2[j], 308 + w2[j], z2[j], r2[j], col2[j]);
-    s += '<path d="M50 326Q80 316 110 326T170 326T230 326" fill="none" stroke="' + K + '" stroke-width="6" stroke-linecap="round"/><path d="M50 326Q80 316 110 326T170 326T230 326" fill="none" stroke="#FFD84D" stroke-width="3" stroke-linecap="round"/>';
-    s += '<g ' + S + '>' + sh(30, 414, 26) + G(8, 414, 1, F.shelf) + sh(100, 414, 46) + G(58, 414, 1, F.sofa) + sh(180, 414, 32) + G(152, 414, 1, F.tv) + sh(222, 414, 22) + G(204, 414, 1, F.fridge) + sh(268, 414, 18) + G(266, 414, 1, F.plant);
+    for (var j = 0; j < 4; j++) s += ch(c2[j], x2[j], 292 + w2[j], z2[j], r2[j], col2[j]);
+    s += '<path d="M50 310Q80 300 110 310T170 310T230 310" fill="none" stroke="' + K + '" stroke-width="6" stroke-linecap="round"/><path d="M50 310Q80 300 110 310T170 310T230 310" fill="none" stroke="#FFD84D" stroke-width="3" stroke-linecap="round"/>';
+    s += '<g ' + S + '>' + sh(30, 398, 26) + G(8, 398, 1, F.shelf) + sh(100, 398, 46) + G(58, 398, 1, F.sofa) + sh(180, 398, 32) + G(152, 398, 1, F.tv) + sh(222, 398, 22) + G(204, 398, 1, F.fridge) + sh(268, 398, 18) + G(266, 398, 1, F.plant);
     s += sh(56, 472, 54) + G(10, 472, 1, F.bed) + sh(130, 472, 28) + pet('cat', 134, 472, 1.1) + sh(194, 472, 32) + pet('dog', 190, 472, 1.15) + sh(246, 472, 16) + G(244, 472, 1, F.lamp) + sh(278, 472, 14) + G(278, 472, .7, F.plant);
-    s += star(112, 358, .8, '#FFD84D') + heart(140, 374, .9, '#F59BB5') + star(236, 372, .7, '#fff') + heart(24, 380, .7, '#fff') + flower(142, 436, '#F59BB5') + flower(168, 442, '#fff') + heart(100, 444, .8, '#E4577A') + star(228, 444, .8, '#7FD6C4') + '</g></svg>';
+    s += star(112, 342, .8, '#FFD84D') + heart(140, 358, .9, '#F59BB5') + star(236, 356, .7, '#fff') + heart(24, 364, .7, '#fff') + flower(142, 436, '#F59BB5') + flower(168, 442, '#fff') + heart(100, 444, .8, '#E4577A') + star(228, 444, .8, '#7FD6C4') + '</g></svg>';
     return s;
   }
 
