@@ -9,10 +9,24 @@
   /* ---------- 폰에 저장하는 작은 메모 ---------- */
   // 연습 모드(주소 끝에 ?demo=1)에서는 진짜 설정(서버 주소·인증 번호·프로필)을 읽지도 쓰지도 않습니다.
   var DEMO_MODE = /[?&]demo=1/.test(window.location.search);
+  // 이중 저장: 기본 메모(localStorage) + 예비 저장소(IndexedDB). 한쪽이 지워져도 다른 쪽에서 되살립니다.
+  var IDB = {
+    open: function () {
+      return new Promise(function (ok, no) {
+        try { var r = indexedDB.open('wj_store', 1); r.onupgradeneeded = function () { r.result.createObjectStore('kv'); }; r.onsuccess = function () { ok(r.result); }; r.onerror = function () { no(r.error); }; } catch (e) { no(e); }
+      });
+    },
+    run: function (mode, fn) {
+      return IDB.open().then(function (db) { return new Promise(function (ok, no) { var tx = db.transaction('kv', mode), st = tx.objectStore('kv'), q = fn(st); tx.oncomplete = function () { ok(q && q.result); }; tx.onerror = function () { no(tx.error); }; }); });
+    },
+    get: function (k) { return IDB.run('readonly', function (st) { return st.get(k); }); },
+    set: function (k, v) { return IDB.run('readwrite', function (st) { st.put(v, k); }); },
+    del: function (k) { return IDB.run('readwrite', function (st) { st.delete(k); }); }
+  };
   var LS = {
     get: function (k) { if (DEMO_MODE) return null; try { return window.localStorage.getItem(k); } catch (e) { return null; } },
-    set: function (k, v) { if (DEMO_MODE) return; try { window.localStorage.setItem(k, v); } catch (e) {} },
-    del: function (k) { if (DEMO_MODE) return; try { window.localStorage.removeItem(k); } catch (e) {} }
+    set: function (k, v) { if (DEMO_MODE) return; try { window.localStorage.setItem(k, v); } catch (e) {} IDB.set(k, v).catch(function () {}); },
+    del: function (k) { if (DEMO_MODE) return; try { window.localStorage.removeItem(k); } catch (e) {} IDB.del(k).catch(function () {}); }
   };
 
   var S = {
@@ -534,6 +548,20 @@
 
   /* ---------- 시작 ---------- */
   render();
+  if (!DEMO_MODE) {
+    // 브라우저가 저장 내용을 함부로 지우지 못하게 요청
+    try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {}); } catch (e) {}
+    // 기본 메모가 비었으면 예비 저장소에서 되살리고, 있으면 예비 저장소에도 복사
+    ['wj_url', 'wj_token', 'wj_user'].forEach(function (k) {
+      var cur = LS.get(k);
+      if (cur) { IDB.set(k, cur).catch(function () {}); return; }
+      IDB.get(k).then(function (v) {
+        if (!v) return;
+        try { window.localStorage.setItem(k, v); } catch (e) {}
+        if (k === 'wj_url') S.cfg.url = v; else if (k === 'wj_token') S.cfg.token = v; else S.cfg.user = v;
+      }).catch(function () {});
+    });
+  }
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
   }
