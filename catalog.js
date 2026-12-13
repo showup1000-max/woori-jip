@@ -199,12 +199,14 @@ var CAT = (function () {
   var WIDE = { W: 1500, H: 760, HG: 520, HX: 750, HS: 1.9, FENCE_Y: 748, GS: 1.5 };
   // 물건 위치 [가운데 x, 발 밑 y]  뒤(y 작음)·중간·앞(y 큼)으로 어긋나게 → 사진처럼 깊이감
   var POS_WIDE = {
-    tree2: [520, 525], tree1: [1010, 535],
-    swing: [250, 505], lamp: [1130, 525], mailbox: [1430, 505],
-    bench: [370, 590], table: [1240, 600],
-    veg: [150, 650], doghouse: [600, 652], flowerbed: [930, 650], pond: [1370, 652],
+    tree2: [500, 530], tree1: [1010, 535],
+    swing: [270, 560], lamp: [1130, 575], mailbox: [1440, 540],
+    bench: [410, 625], table: [1250, 625],
+    veg: [110, 668], doghouse: [600, 652], flowerbed: [900, 656], pond: [1380, 666],
     path: [750, 626]
   };
+  // 마당을 돌아다니는 강아지들 (꾸밈용·무료) [x, 발 밑 y, 크기, 좌우 뒤집기]
+  var DOGS = [[300, 652, 1.3, 0], [1045, 662, 1.3, 1]];
   function placeWide() {
     var P = {};
     Object.keys(POS_WIDE).forEach(function (id) { P[id] = { x: POS_WIDE[id][0], y: POS_WIDE[id][1], s: box(id).s }; });
@@ -231,7 +233,11 @@ var CAT = (function () {
     FS.filter(function (f) { return f.s < 1.5; }).forEach(function (f) { s += drawF(f); });
     s += '<g transform="translate(' + WIDE.HX + ',' + hg + ') scale(' + WIDE.HS + ') translate(-200,-240)">' +
       R(130, 112, 140, 122, '#FAF0D2', 2) + P('112,116 200,48 288,116', '#C9684A') + R(236, 56, 22, 36, '#9B6A3F', 2) + R(184, 168, 32, 66, '#9B6A3F', 3) + C(209, 202, 2.4, K) + R(146, 134, 30, 30, '#BFE5F5', 2) + R(224, 134, 30, 30, '#BFE5F5', 2) + R(130, 232, 140, 8, '#D9CDAA', 1) + '</g>';
-    YARD.filter(function (x) { return x.id !== 'gate'; }).sort(function (a, b) { return POS[a.id].y - POS[b.id].y; }).forEach(function (sl) {
+    var drawn = YARD.filter(function (x) { return x.id !== 'gate'; }).map(function (sl) { return { y: POS[sl.id].y, sl: sl }; });
+    DOGS.forEach(function (d) { drawn.push({ y: d[1], dog: d }); });
+    drawn.sort(function (a, b) { return a.y - b.y; }).forEach(function (it) {
+      if (it.dog) { var d = it.dog; s += '<g data-decor="dog" style="pointer-events:none"' + (d[3] ? ' transform="translate(' + d[0] + ',0) scale(-1,1) translate(' + (-d[0]) + ',0)"' : '') + '>' + window.ART.pet('dog', d[0], d[1], d[2]) + '</g>'; return; }
+      var sl = it.sl;
       var p = POS[sl.id], b = box(sl.id), tier = owned['yard.' + sl.id] || 0;
       s += '<g data-slot="yard.' + sl.id + '" style="cursor:pointer">';
       s += '<rect x="' + (p.x + b.l) + '" y="' + (p.y - b.up) + '" width="' + b.w + '" height="' + (b.up + b.dn) + '" fill="#fff" fill-opacity="0" stroke="none"/>';
