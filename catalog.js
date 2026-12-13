@@ -184,7 +184,7 @@ var CAT = (function () {
   /* ----- 마당 배치 (겹치지 않게 자동으로 자리 잡기) -----
      EXT = 각 물건 그림이 차지하는 최대 범위 [왼쪽, 오른쪽, 위, 아래] (크기 1배 기준) */
   var EXT = { tree1: [-40, 40, -90, 0], tree2: [-23, 23, -55, 0], sunflower: [-35, 35, -73, 0], flowerbed: [-42, 42, -34, 6], mailbox: [-18, 27, -62, 5], doghouse: [-36, 52, -84, 0], path: [-31, 27, -167, 1], bench: [-30, 43, -40, 0], lamp: [-27, 27, -94, 0], table: [-44, 44, -85, 0], swing: [-34, 34, -78, 0], pond: [-44, 44, -51, 8], veg: [-42, 60, -74, 0], bbq: [-40, 40, -88, 0], shed: [-62, 72, -82, 3], greenhouse: [-54, 54, -70, 3], birdbath: [-24, 24, -42, 3], pot: [-33, 34, -48, 0], gate: [-34, 35, -81, 0] };
-  var SC = { tree1: 1.1, tree2: 1.1, flowerbed: 1.2, mailbox: 1.15, doghouse: 1.2, path: .85, bench: 1.2, lamp: 1.15, table: 1.15, swing: 1.15, pond: 1.2, veg: 1.2, gate: 1 };   // 크기를 따로 줄이는 물건
+  var SC = { tree1: 1.6, tree2: 1.6, flowerbed: 1.5, mailbox: 1.45, doghouse: 1.5, path: .7, bench: 1.5, lamp: 1.45, table: 1.45, swing: 1.45, pond: 1.5, veg: 1.5 };   // 크기를 따로 줄이는 물건
   function slotById(id) { return YARD.filter(function (x) { return x.id === id; })[0]; }
   function box(id) {        // 실제 차지 범위 (빈 자리 안내 타원 최소폭 60 포함)
     var e = EXT[id], s = SC[id] || slotById(id).s;
@@ -192,22 +192,22 @@ var CAT = (function () {
     return { l: l, r: r, w: r - l, up: -e[2] * s + 4, dn: e[3] * s, s: s };
   }
   /* ----- 넓은 마당 (좌우로 밀어서 보는 그림: 가로 1000 × 세로 580) ----- */
-  var WIDE = { W: 1000, H: 580, HG: 300, HX: 500, HS: 1.25, FENCE_Y: 568, FENCE_S: 1.5 };
-  // 줄마다 왼쪽~오른쪽 범위 안에 물건을 같은 간격으로 놓는다 (y = 발 밑 높이)
+  var WIDE = { W: 1500, H: 670, HG: 420, HX: 750, HS: 1.9, FENCE_Y: 658, FENCE_S: 1.8, GS: 1.5 };
+  // 집 양옆에 나무 한 그루씩(뒷줄), 앞마당은 한 줄로 가지런히 (y = 발 밑 높이)
   var ROWS = [
-    { y: 385, x0: 20, x1: 380, ids: ['tree2', 'doghouse'] },
-    { y: 492, x0: 20, x1: 440, ids: ['swing', 'bench', 'veg'] },
-    { y: 385, x0: 620, x1: 980, ids: ['lamp', 'table', 'tree1'] },
-    { y: 492, x0: 560, x1: 980, ids: ['flowerbed', 'pond', 'mailbox'] }
+    { y: 434, x0: 470, x1: 470, ids: ['tree2'] },
+    { y: 434, x0: 1030, x1: 1030, ids: ['tree1'] },
+    { y: 572, x0: 40, x1: 690, ids: ['doghouse', 'swing', 'bench', 'veg'] },
+    { y: 572, x0: 810, x1: 1460, ids: ['lamp', 'table', 'flowerbed', 'pond', 'mailbox'] }
   ];
   function placeWide() {
     var P = {};
-    P.path = { x: WIDE.HX, y: 462, s: box('path').s };
+    P.path = { x: WIDE.HX, y: 538, s: box('path').s };
     ROWS.forEach(function (r) {
       var sum = 0, x, gap;
       r.ids.forEach(function (id) { sum += box(id).w; });
       gap = r.ids.length > 1 ? (r.x1 - r.x0 - sum) / (r.ids.length - 1) : 0;
-      x = r.ids.length > 1 ? r.x0 : (r.x0 + r.x1 - sum) / 2;
+      x = r.ids.length > 1 ? r.x0 : r.x0 - box(r.ids[0]).w / 2 - box(r.ids[0]).l;
       r.ids.forEach(function (id) { var bb = box(id); P[id] = { x: Math.round(x - bb.l), y: r.y, s: bb.s }; x += bb.w + gap; });
     });
     return P;
@@ -221,11 +221,11 @@ var CAT = (function () {
   function yardSvg(owned, opt) {
     opt = opt || {};
     var W = WIDE.W, H = WIDE.H, hg = WIDE.HG, POS = placeWide(), v = opt.view || [0, 0, W, H];
-    var s = '<svg viewBox="' + v.join(' ') + '" xmlns="http://www.w3.org/2000/svg" ' + S + ' fill="none" style="display:block;' + (opt.view ? 'width:100%' : 'width:' + W + 'px') + ';height:auto">';
+    var s = '<svg viewBox="' + v.join(' ') + '" xmlns="http://www.w3.org/2000/svg" ' + S + ' fill="none" style="display:block;' + (opt.view ? 'width:100%;height:auto' : 'height:clamp(380px,calc(100vh - 340px),560px);width:auto') + '">';
     s += R(0, 0, W, H, '#CDE7F5');
-    [[130, 60, 44, 14], [520, 44, 54, 15], [800, 80, 48, 14]].forEach(function (c) { s += '<ellipse cx="' + c[0] + '" cy="' + c[1] + '" rx="' + c[2] + '" ry="' + c[3] + '" fill="#fff"/>'; });
-    s += '<circle cx="920" cy="60" r="22" fill="#FFD84D"/>';
-    s += '<path d="M0 ' + (hg - 30) + 'Q250 ' + (hg - 70) + ' 500 ' + (hg - 40) + 'T1000 ' + (hg - 50) + 'V' + H + 'H0Z" fill="#BCDD8D"/><path d="M0 ' + (hg - 4) + 'H' + W + 'V' + H + 'H0Z" fill="#A9D679"/>';
+    [[240, 90, 50, 15], [760, 56, 60, 16], [1200, 120, 52, 15]].forEach(function (c) { s += '<ellipse cx="' + c[0] + '" cy="' + c[1] + '" rx="' + c[2] + '" ry="' + c[3] + '" fill="#fff"/>'; });
+    s += '<circle cx="1380" cy="70" r="26" fill="#FFD84D"/>';
+    s += '<path d="M0 ' + (hg - 30) + 'Q375 ' + (hg - 80) + ' 750 ' + (hg - 40) + 'T1500 ' + (hg - 50) + 'V' + H + 'H0Z" fill="#BCDD8D"/><path d="M0 ' + (hg - 4) + 'H' + W + 'V' + H + 'H0Z" fill="#A9D679"/>';
     s += '<g transform="translate(' + WIDE.HX + ',' + hg + ') scale(' + WIDE.HS + ') translate(-200,-240)">' +
       R(130, 112, 140, 122, '#FAF0D2', 2) + P('112,116 200,48 288,116', '#C9684A') + R(236, 56, 22, 36, '#9B6A3F', 2) + R(184, 168, 32, 66, '#9B6A3F', 3) + C(209, 202, 2.4, K) + R(146, 134, 30, 30, '#BFE5F5', 2) + R(224, 134, 30, 30, '#BFE5F5', 2) + R(130, 232, 140, 8, '#D9CDAA', 1) + '</g>';
     YARD.filter(function (x) { return x.id !== 'gate'; }).sort(function (a, b) { return POS[a.id].y - POS[b.id].y; }).forEach(function (sl) {
@@ -241,8 +241,8 @@ var CAT = (function () {
       s += slotHit('fence.' + nn, f.x, f.y, 16 * f.s + 4, 44 * f.s) + (tt ? fencePiece(f.x, f.y, f.s, tt) : emptyFence(f.x, f.y, f.s));
     });
     var gt = owned['yard.gate'] || 0, gy = WIDE.FENCE_Y;
-    s += '<g data-slot="yard.gate" style="cursor:pointer"><rect x="' + (WIDE.HX - 36) + '" y="' + (gy - 85) + '" width="72" height="89" fill="#fff" fill-opacity="0" stroke="none"/>';
-    s += gt ? g(WIDE.HX, gy, 1, ART.gate(gt)) : '<g><ellipse cx="' + WIDE.HX + '" cy="' + (gy - 8) + '" rx="30" ry="12" fill="#fff" fill-opacity=".7" stroke-dasharray="6 5" stroke-width="2.2"/><text x="' + WIDE.HX + '" y="' + (gy - 4) + '" font-size="11" text-anchor="middle" fill="' + K + '" stroke="none">대문</text></g>';
+    s += '<g data-slot="yard.gate" style="cursor:pointer"><rect x="' + (WIDE.HX - 56) + '" y="' + (gy - 128) + '" width="112" height="132" fill="#fff" fill-opacity="0" stroke="none"/>';
+    s += gt ? g(WIDE.HX, gy, WIDE.GS, ART.gate(gt)) : '<g><ellipse cx="' + WIDE.HX + '" cy="' + (gy - 8) + '" rx="30" ry="12" fill="#fff" fill-opacity=".7" stroke-dasharray="6 5" stroke-width="2.2"/><text x="' + WIDE.HX + '" y="' + (gy - 4) + '" font-size="11" text-anchor="middle" fill="' + K + '" stroke="none">대문</text></g>';
     s += '</g></svg>';
     return s;
   }
