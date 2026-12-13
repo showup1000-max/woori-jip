@@ -411,7 +411,7 @@
         Object.keys(ob).forEach(function (k) { map[k] = ob[k].tier; });
         var hasAny = Object.keys(map).length > 0;
         if (!hasAny) return h('div', { class: 'yard', html: ART.yard(d === n && n > 0 ? '모두 해냈어요!' : '오늘도 화이팅!') });
-        var b = h('div', { class: 'yardbox', html: CAT.yardSvg(map, { view: [470, 110, 560, 650] }) });
+        var b = h('div', { class: 'yardbox', html: CAT.yardSvg(map, { view: [170, 110, 560, 670] }) });
         b.addEventListener('click', function () { S.tab = 'yard'; render(); });
         return b;
       })(),
@@ -488,10 +488,10 @@
         h('span', { class: 'ss' }, cur ? (sl.t[cur.tier - 1] + ' (' + cur.tier + '/3)') : '비어 있음'),
         h('b', null, first ? first.price + '골드~' : '')));
     });
-    var fo = 0; for (var i = 1; i <= 40; i++) if (ob['fence.' + (i < 10 ? '0' + i : i)]) fo++;
+    var fo = 0; for (var i = 1; i <= 20; i++) if (ob['fence.' + (i < 10 ? '0' + i : i)]) fo++;
     var others = CAT.PLACES.slice(1).map(function (pl) { return pctBar(pl.name + ' (예산 ' + pl.budget + '골드)', placePct(pl), false); });
     return h('div', null,
-      h('div', { class: 'card' }, h('h2', null, '마당 상점'), h('p', { class: 'small' }, '울타리 ' + fo + '/40칸 · 울타리는 마당 화면에서 칸을 눌러 사요.'), rows),
+      h('div', { class: 'card' }, h('h2', null, '마당 상점'), h('p', { class: 'small' }, '울타리 ' + fo + '/20칸 · 울타리는 마당 화면에서 칸을 눌러 사요.'), rows),
       h('div', { class: 'card' }, h('h2', null, '다른 구역'), h('p', { class: 'small' }, '거실·부엌 등은 곧 열려요.'), others));
   }
   function sheetView() {
