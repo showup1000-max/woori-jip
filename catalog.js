@@ -177,10 +177,14 @@ var CAT = (function () {
 
   /* ----- 마당 그림 전체 ----- */
   function g(x, y, s, inner) { return '<g transform="translate(' + x + ',' + y + ') scale(' + s + ')" ' + S + '>' + inner + '</g>'; }
-  function fencePiece(x, y, s, t) {
-    var f = t === 1 ? '#C98B4F' : '#fff', top = t === 1 ? P('-6,0 -6,-34 0,-40 6,-34 6,0', f) : P('-6,0 -6,-34 0,-42 6,-34 6,0', f);
-    return g(x, y, s, top + (t === 3 ? flower(0, -20, '#F59BB5', 3.5) : ''));
+  function panelBody(t) {   // 널빤지 3개짜리 울타리 한 칸 (폭 40)
+    var f = t === 1 ? '#C98B4F' : '#fff', o = '', x, tip = t === 1 ? 34 : 36;
+    o += R(-20, -26, 40, 5, f, 1) + R(-20, -10, 40, 5, f, 1);
+    [-14, 0, 14].forEach(function (x) { o += P((x - 6) + ',0 ' + (x - 6) + ',-' + (tip - 6) + ' ' + x + ',-' + (tip + 6) + ' ' + (x + 6) + ',-' + (tip - 6) + ' ' + (x + 6) + ',0', f); });
+    if (t === 3) o += flower(0, -22, '#F59BB5', 3.6) + flower(-14, -22, '#FFD84D', 2.8) + flower(14, -22, '#F59BB5', 2.8);
+    return o;
   }
+  function fencePiece(x, y, s, t) { return g(x, y, s, panelBody(t)); }
   /* ----- 마당 배치 (겹치지 않게 자동으로 자리 잡기) -----
      EXT = 각 물건 그림이 차지하는 최대 범위 [왼쪽, 오른쪽, 위, 아래] (크기 1배 기준) */
   var EXT = { tree1: [-40, 40, -90, 0], tree2: [-23, 23, -55, 0], sunflower: [-35, 35, -73, 0], flowerbed: [-42, 42, -34, 6], mailbox: [-18, 27, -62, 5], doghouse: [-36, 52, -84, 0], path: [-31, 27, -167, 1], bench: [-30, 43, -40, 0], lamp: [-27, 27, -94, 0], table: [-44, 44, -85, 0], swing: [-34, 34, -78, 0], pond: [-44, 44, -51, 8], veg: [-42, 60, -74, 0], bbq: [-40, 40, -88, 0], shed: [-62, 72, -82, 3], greenhouse: [-54, 54, -70, 3], birdbath: [-24, 24, -42, 3], pot: [-33, 34, -48, 0], gate: [-34, 35, -81, 0] };
@@ -192,29 +196,25 @@ var CAT = (function () {
     return { l: l, r: r, w: r - l, up: -e[2] * s + 4, dn: e[3] * s, s: s };
   }
   /* ----- 넓은 마당 (좌우로 밀어서 보는 그림: 가로 1000 × 세로 580) ----- */
-  var WIDE = { W: 1500, H: 670, HG: 420, HX: 750, HS: 1.9, FENCE_Y: 658, FENCE_S: 1.8, GS: 1.5 };
-  // 집 양옆에 나무 한 그루씩(뒷줄), 앞마당은 한 줄로 가지런히 (y = 발 밑 높이)
-  var ROWS = [
-    { y: 434, x0: 470, x1: 470, ids: ['tree2'] },
-    { y: 434, x0: 1030, x1: 1030, ids: ['tree1'] },
-    { y: 572, x0: 40, x1: 690, ids: ['doghouse', 'swing', 'bench', 'veg'] },
-    { y: 572, x0: 810, x1: 1460, ids: ['lamp', 'table', 'flowerbed', 'pond', 'mailbox'] }
-  ];
+  var WIDE = { W: 1500, H: 700, HG: 400, HX: 750, HS: 1.9, FENCE_Y: 688, GS: 1.5 };
+  // 물건 위치 [가운데 x, 발 밑 y]  뒤(y 작음)·중간·앞(y 큼)으로 어긋나게 → 사진처럼 깊이감
+  var POS_WIDE = {
+    tree2: [520, 446], tree1: [1010, 452],
+    swing: [250, 472], lamp: [860, 482], mailbox: [1420, 492],
+    bench: [420, 530], table: [1190, 545],
+    veg: [150, 608], doghouse: [585, 604], flowerbed: [925, 606], pond: [1330, 604],
+    path: [750, 548]
+  };
   function placeWide() {
     var P = {};
-    P.path = { x: WIDE.HX, y: 538, s: box('path').s };
-    ROWS.forEach(function (r) {
-      var sum = 0, x, gap;
-      r.ids.forEach(function (id) { sum += box(id).w; });
-      gap = r.ids.length > 1 ? (r.x1 - r.x0 - sum) / (r.ids.length - 1) : 0;
-      x = r.ids.length > 1 ? r.x0 : r.x0 - box(r.ids[0]).w / 2 - box(r.ids[0]).l;
-      r.ids.forEach(function (id) { var bb = box(id); P[id] = { x: Math.round(x - bb.l), y: r.y, s: bb.s }; x += bb.w + gap; });
-    });
+    Object.keys(POS_WIDE).forEach(function (id) { P[id] = { x: POS_WIDE[id][0], y: POS_WIDE[id][1], s: box(id).s }; });
     return P;
   }
-  function fenceSpots() {   // 앞 울타리 40칸이 가로로 쭉
-    var out = [], i, step = (WIDE.W - 40) / 39;
-    for (i = 0; i < 40; i++) out.push({ n: i + 1, x: 20 + i * step, y: WIDE.FENCE_Y, s: WIDE.FENCE_S });
+  function fenceSpots() {   // 앞 22칸 + 뒤 18칸(집 양옆)
+    var out = [], i, n = 0;
+    for (i = 0; i < 22; i++) out.push({ n: ++n, x: 40 + i * (1420 / 21), y: WIDE.FENCE_Y, s: 1.6 });
+    for (i = 0; i < 9; i++) out.push({ n: ++n, x: 40 + i * 60, y: WIDE.HG - 2, s: 1.35 });
+    for (i = 0; i < 9; i++) out.push({ n: ++n, x: 980 + i * 60, y: WIDE.HG - 2, s: 1.35 });
     return out;
   }
   // owned: { 슬롯 : 등급 }  opt.view = [x,y,w,h] 를 주면 그 부분만 (홈 화면용, 폭 100%)
@@ -226,6 +226,9 @@ var CAT = (function () {
     [[240, 90, 50, 15], [760, 56, 60, 16], [1200, 120, 52, 15]].forEach(function (c) { s += '<ellipse cx="' + c[0] + '" cy="' + c[1] + '" rx="' + c[2] + '" ry="' + c[3] + '" fill="#fff"/>'; });
     s += '<circle cx="1380" cy="70" r="26" fill="#FFD84D"/>';
     s += '<path d="M0 ' + (hg - 30) + 'Q375 ' + (hg - 80) + ' 750 ' + (hg - 40) + 'T1500 ' + (hg - 50) + 'V' + H + 'H0Z" fill="#BCDD8D"/><path d="M0 ' + (hg - 4) + 'H' + W + 'V' + H + 'H0Z" fill="#A9D679"/>';
+    function drawF(f) { var nn = f.n < 10 ? '0' + f.n : '' + f.n, tt = owned['fence.' + nn] || 0; return slotHit('fence.' + nn, f.x, f.y, 40 * f.s + 4, 44 * f.s) + (tt ? fencePiece(f.x, f.y, f.s, tt) : emptyFence(f.x, f.y, f.s)); }
+    var FS = fenceSpots();
+    FS.filter(function (f) { return f.s < 1.5; }).forEach(function (f) { s += drawF(f); });
     s += '<g transform="translate(' + WIDE.HX + ',' + hg + ') scale(' + WIDE.HS + ') translate(-200,-240)">' +
       R(130, 112, 140, 122, '#FAF0D2', 2) + P('112,116 200,48 288,116', '#C9684A') + R(236, 56, 22, 36, '#9B6A3F', 2) + R(184, 168, 32, 66, '#9B6A3F', 3) + C(209, 202, 2.4, K) + R(146, 134, 30, 30, '#BFE5F5', 2) + R(224, 134, 30, 30, '#BFE5F5', 2) + R(130, 232, 140, 8, '#D9CDAA', 1) + '</g>';
     YARD.filter(function (x) { return x.id !== 'gate'; }).sort(function (a, b) { return POS[a.id].y - POS[b.id].y; }).forEach(function (sl) {
@@ -236,10 +239,7 @@ var CAT = (function () {
       else s += '<g opacity=".95"><ellipse cx="' + p.x + '" cy="' + (p.y - 6) + '" rx="30" ry="12" fill="#fff" fill-opacity=".45" stroke-dasharray="6 5" stroke-width="2.2"/><text x="' + p.x + '" y="' + (p.y - 2) + '" font-size="11" text-anchor="middle" fill="' + K + '" stroke="none">' + sl.name + '</text></g>';
       s += '</g>';
     });
-    fenceSpots().forEach(function (f) {
-      var nn = f.n < 10 ? '0' + f.n : '' + f.n, tt = owned['fence.' + nn] || 0;
-      s += slotHit('fence.' + nn, f.x, f.y, 16 * f.s + 4, 44 * f.s) + (tt ? fencePiece(f.x, f.y, f.s, tt) : emptyFence(f.x, f.y, f.s));
-    });
+    FS.filter(function (f) { return f.s >= 1.5; }).forEach(function (f) { s += drawF(f); });
     var gt = owned['yard.gate'] || 0, gy = WIDE.FENCE_Y;
     s += '<g data-slot="yard.gate" style="cursor:pointer"><rect x="' + (WIDE.HX - 56) + '" y="' + (gy - 128) + '" width="112" height="132" fill="#fff" fill-opacity="0" stroke="none"/>';
     s += gt ? g(WIDE.HX, gy, WIDE.GS, ART.gate(gt)) : '<g><ellipse cx="' + WIDE.HX + '" cy="' + (gy - 8) + '" rx="30" ry="12" fill="#fff" fill-opacity=".7" stroke-dasharray="6 5" stroke-width="2.2"/><text x="' + WIDE.HX + '" y="' + (gy - 4) + '" font-size="11" text-anchor="middle" fill="' + K + '" stroke="none">대문</text></g>';
@@ -247,7 +247,7 @@ var CAT = (function () {
     return s;
   }
   function slotHit(slot, x, y, w, h) { return '<g data-slot="' + slot + '" style="cursor:pointer"><rect x="' + (x - w / 2) + '" y="' + (y - h) + '" width="' + w + '" height="' + h + '" fill="#fff" fill-opacity="0" stroke="none"/></g>'; }
-  function emptyFence(x, y, s) { return '<g transform="translate(' + x + ',' + y + ') scale(' + s + ')" stroke="' + K + '" stroke-width="1.6" stroke-dasharray="4 3" fill="#fff" fill-opacity=".35"><path d="M-6 0V-34L0 -42L6 -34V0Z"/></g>'; }
+  function emptyFence(x, y, s) { return '<g transform="translate(' + x + ',' + y + ') scale(' + s + ')" stroke="' + K + '" stroke-width="1.6" stroke-dasharray="4 3" fill="#fff" fill-opacity=".35"><path d="M-20 0V-36L-14 -42L-8 -36V0M-6 0V-36L0 -42L6 -36V0M8 0V-36L14 -42L20 -36V0"/></g>'; }
 
   function slotInfo(slot) {   // 'yard.tree1' 또는 'fence.07' → 이름, 등급 이름
     var p = slot.split('.');
@@ -257,7 +257,7 @@ var CAT = (function () {
   }
   function preview(slot, t) {   // 등급 미리보기 그림 (작은 그림)
     var p = slot.split('.'), body, sc = 1;
-    if (p[0] === 'fence') return '<svg viewBox="-20 -52 40 60" ' + S + ' fill="none" width="56" height="84">' + (function () { var f = t === 1 ? '#C98B4F' : '#fff'; return P('-6,0 -6,-34 0,-42 6,-34 6,0', f) + (t === 3 ? flower(0, -20, '#F59BB5', 3.5) : ''); })() + '</svg>';
+    if (p[0] === 'fence') return '<svg viewBox="-26 -52 52 60" ' + S + ' fill="none" width="84" height="84">' + panelBody(t) + '</svg>';
     var sl = YARD.filter(function (x) { return x.id === p[1]; })[0];
     return '<svg viewBox="-62 -130 124 150" ' + S + ' fill="none" width="96" height="116">' + ART[sl.id](t) + '</svg>';
   }
