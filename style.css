@@ -117,3 +117,5 @@ box-shadow:0 6px 0 var(--k),inset 0 3px 0 rgba(255,255,255,.4);transition:transf
 .tc{background:#fff;border:2.5px solid var(--k);border-radius:14px;padding:6px 4px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:2px}
 .tc.cur{background:#FFF2B8}.tc .tn{font-size:14px;min-height:34px;display:flex;align-items:center}.tc .tp2{font-size:17px}
 .wood.sm2{font-size:15px;padding:6px 8px;width:100%;margin-top:4px}.wood.sm2[disabled]{opacity:.5}
+
+.yardbox.wide{overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch}

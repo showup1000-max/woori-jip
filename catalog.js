@@ -191,75 +191,44 @@ var CAT = (function () {
     var l = Math.min(e[0] * s, -30), r = Math.max(e[1] * s, 30);
     return { l: l, r: r, w: r - l, up: -e[2] * s + 4, dn: e[3] * s, s: s };
   }
-  function packZone(z, ids, out) {      // 줄을 만들어 위에서 아래로 채우기 (가운데 정렬)
-    var rows = [], cur = null, i;
-    ids.forEach(function (id) {
-      var b = box(id);
-      if (!cur || cur.w + z.gap + b.w > z.x1 - z.x0) { cur = { w: -z.gap, items: [] }; rows.push(cur); }
-      cur.items.push(id); cur.w += z.gap + b.w;
+  /* ----- 넓은 마당 (좌우로 밀어서 보는 그림: 가로 1000 × 세로 580) ----- */
+  var WIDE = { W: 1000, H: 580, HG: 300, HX: 500, HS: 1.25, FENCE_Y: 568, FENCE_S: 1.5 };
+  // 줄마다 왼쪽~오른쪽 범위 안에 물건을 같은 간격으로 놓는다 (y = 발 밑 높이)
+  var ROWS = [
+    { y: 385, x0: 20, x1: 380, ids: ['tree2', 'doghouse'] },
+    { y: 492, x0: 20, x1: 440, ids: ['swing', 'bench', 'veg'] },
+    { y: 385, x0: 620, x1: 980, ids: ['lamp', 'table', 'tree1'] },
+    { y: 492, x0: 560, x1: 980, ids: ['flowerbed', 'pond', 'mailbox'] }
+  ];
+  function placeWide() {
+    var P = {};
+    P.path = { x: WIDE.HX, y: 462, s: box('path').s };
+    ROWS.forEach(function (r) {
+      var sum = 0, x, gap;
+      r.ids.forEach(function (id) { sum += box(id).w; });
+      gap = r.ids.length > 1 ? (r.x1 - r.x0 - sum) / (r.ids.length - 1) : 0;
+      x = r.ids.length > 1 ? r.x0 : (r.x0 + r.x1 - sum) / 2;
+      r.ids.forEach(function (id) { var bb = box(id); P[id] = { x: Math.round(x - bb.l), y: r.y, s: bb.s }; x += bb.w + gap; });
     });
-    var y = z.y0;
-    rows.forEach(function (row) {
-      var up = 0, dn = 0, bb;
-      row.items.forEach(function (id) { bb = box(id); up = Math.max(up, bb.up); dn = Math.max(dn, bb.dn); });
-      var feet = y + up, x = z.x0 + ((z.x1 - z.x0) - row.w) / 2;
-      row.items.forEach(function (id) { bb = box(id); out[id] = { x: Math.round(x - bb.l), y: Math.round(feet), s: bb.s }; x += bb.w + z.gap; });
-      y = feet + dn + z.rowgap;
-    });
-    return y - z.rowgap;
+    return P;
   }
-  function placeLayout(lay) {
-    var P = {}, bottom = 0;
-    (lay.fixed || []).forEach(function (f) { P[f[0]] = { x: f[1], y: f[2], s: box(f[0]).s }; });
-    lay.zones.forEach(function (z) { bottom = Math.max(bottom, packZone(z, z.ids, P)); });
-    return { pos: P, bottom: bottom };
-  }
-  /* 배치 제안 3가지 (A: 사진 같은 큰 집, B: 세 면 울타리, C: 사방 울타리) */
-  var LAYOUTS = {
-    A: { name: '큰 집 + 가운데 길', fence: 'fb', house: { top: 40, s: 1.25 }, gap: 8,
-      fixed: [['tree1', 350, 308], ['tree2', 48, 308], ['path', 200, 470]],
-      zones: [{ x0: 12, x1: 170, y0: 330, gap: 10, rowgap: 26, ids: ['doghouse', 'bench', 'swing', 'veg'] },
-              { x0: 230, x1: 388, y0: 330, gap: 10, rowgap: 26, ids: ['table', 'flowerbed', 'pond', 'lamp', 'mailbox'] }] }
-  };
-  var CUR = 'A';
-  try { var qm = /[?&]layout=([A])/.exec(location.search); if (qm) CUR = qm[1]; } catch (e) { }
-
-  function fenceSpots(lay, H, gy) {   // 울타리 40칸 위치 [{n,x,y,s}]  (gy = 집 바닥 높이)
-    var out = [], n = 0, i, x, y, k;
-    function add(x, y, s) { out.push({ n: ++n, x: x, y: y, s: s }); }
-    if (lay.fence === 'fb') {                // 앞 20 + 뒤 20
-      for (i = 0; i < 20; i++) add(12 + i * 19.5, H - 12, 1);
-      for (i = 0; i < 20; i++) add(12 + i * 19.5, gy + 4, .7);
-    } else if (lay.fence === 'u') {          // 앞 16 + 왼쪽 12 + 오른쪽 12
-      for (i = 0; i < 16; i++) add(14 + i * (372 / 15), H - 12, 1);
-      for (k = 0; k < 2; k++) for (i = 0; i < 12; i++) { y = gy + 40 + i * ((H - 12 - gy - 40) / 12) + 22; add(k ? 388 : 12, y, .62 + .38 * i / 11); }
-    } else {                                 // 앞 12 + 뒤 12 + 양옆 8씩
-      for (i = 0; i < 12; i++) add(14 + i * (372 / 11), H - 12, 1);
-      for (i = 0; i < 12; i++) add(14 + i * (372 / 11), gy + 4, .7);
-      for (k = 0; k < 2; k++) for (i = 0; i < 8; i++) { y = gy + 30 + i * ((H - 12 - gy - 30) / 8) + 24; add(k ? 388 : 12, y, .65 + .35 * i / 7); }
-    }
+  function fenceSpots() {   // 앞 울타리 40칸이 가로로 쭉
+    var out = [], i, step = (WIDE.W - 40) / 39;
+    for (i = 0; i < 40; i++) out.push({ n: i + 1, x: 20 + i * step, y: WIDE.FENCE_Y, s: WIDE.FENCE_S });
     return out;
   }
-  // owned: { 슬롯 : 등급 }  예) {'yard.tree1': 2, 'fence.03': 1}
+  // owned: { 슬롯 : 등급 }  opt.view = [x,y,w,h] 를 주면 그 부분만 (홈 화면용, 폭 100%)
   function yardSvg(owned, opt) {
     opt = opt || {};
-    var lay = LAYOUTS[opt.layout || CUR], pl = placeLayout(lay), POS = pl.pos;
-    var H = Math.round(pl.bottom + 120), hs = lay.house.s, hg = lay.house.top + 192 * hs;   // hg = 집 바닥 높이
-    var s = '<svg viewBox="0 0 400 ' + H + '" xmlns="http://www.w3.org/2000/svg" ' + S + ' fill="none" style="display:block;width:100%;height:auto">';
-    var gtop = Math.round(hg - 60);
-    s += R(0, 0, 400, H, '#CDE7F5') + '<ellipse cx="80" cy="' + (lay.house.top - 6) + '" rx="44" ry="14" fill="#fff"/><ellipse cx="320" cy="' + (lay.house.top + 14) + '" rx="54" ry="15" fill="#fff"/><circle cx="356" cy="30" r="20" fill="#FFD84D"/>';
-    s += '<path d="M0 ' + (gtop + 20) + 'Q100 ' + (gtop - 20) + ' 200 ' + (gtop + 6) + 'T400 ' + (gtop - 2) + 'V' + H + 'H0Z" fill="#BCDD8D"/><path d="M0 ' + (hg - 4) + 'H400V' + H + 'H0Z" fill="#A9D679"/>';
-    var fs = fenceSpots(lay, H, hg), back = fs.filter(function (f) { return f.y < hg + 20 && f.s < 1; }), rest = fs.filter(function (f) { return back.indexOf(f) < 0; });
-    function drawFence(f) { var nn = f.n < 10 ? '0' + f.n : '' + f.n, tt = owned['fence.' + nn] || 0; return slotHit('fence.' + nn, f.x, f.y, 16 * f.s + 4, 44 * f.s) + (tt ? fencePiece(f.x, f.y, f.s, tt) : emptyFence(f.x, f.y, f.s)); }
-    back.forEach(function (f) { s += drawFence(f); });
-    // 집 (크게, 앞쪽)
-    s += '<g transform="translate(200,' + hg + ') scale(' + hs + ') translate(-200,-240)">' +
+    var W = WIDE.W, H = WIDE.H, hg = WIDE.HG, POS = placeWide(), v = opt.view || [0, 0, W, H];
+    var s = '<svg viewBox="' + v.join(' ') + '" xmlns="http://www.w3.org/2000/svg" ' + S + ' fill="none" style="display:block;' + (opt.view ? 'width:100%' : 'width:' + W + 'px') + ';height:auto">';
+    s += R(0, 0, W, H, '#CDE7F5');
+    [[130, 60, 44, 14], [520, 44, 54, 15], [800, 80, 48, 14]].forEach(function (c) { s += '<ellipse cx="' + c[0] + '" cy="' + c[1] + '" rx="' + c[2] + '" ry="' + c[3] + '" fill="#fff"/>'; });
+    s += '<circle cx="920" cy="60" r="22" fill="#FFD84D"/>';
+    s += '<path d="M0 ' + (hg - 30) + 'Q250 ' + (hg - 70) + ' 500 ' + (hg - 40) + 'T1000 ' + (hg - 50) + 'V' + H + 'H0Z" fill="#BCDD8D"/><path d="M0 ' + (hg - 4) + 'H' + W + 'V' + H + 'H0Z" fill="#A9D679"/>';
+    s += '<g transform="translate(' + WIDE.HX + ',' + hg + ') scale(' + WIDE.HS + ') translate(-200,-240)">' +
       R(130, 112, 140, 122, '#FAF0D2', 2) + P('112,116 200,48 288,116', '#C9684A') + R(236, 56, 22, 36, '#9B6A3F', 2) + R(184, 168, 32, 66, '#9B6A3F', 3) + C(209, 202, 2.4, K) + R(146, 134, 30, 30, '#BFE5F5', 2) + R(224, 134, 30, 30, '#BFE5F5', 2) + R(130, 232, 140, 8, '#D9CDAA', 1) + '</g>';
-    // 옆 울타리·앞 울타리는 물건보다 뒤/앞 순서로
-    var sides = rest.filter(function (f) { return f.s < 1 && f.x !== undefined && (f.x < 20 || f.x > 380); });
-    sides.forEach(function (f) { s += drawFence(f); });
-    var order = YARD.filter(function (x) { return x.id !== 'gate'; }).sort(function (a, b) { return POS[a.id].y - POS[b.id].y; });
-    order.forEach(function (sl) {
+    YARD.filter(function (x) { return x.id !== 'gate'; }).sort(function (a, b) { return POS[a.id].y - POS[b.id].y; }).forEach(function (sl) {
       var p = POS[sl.id], b = box(sl.id), tier = owned['yard.' + sl.id] || 0;
       s += '<g data-slot="yard.' + sl.id + '" style="cursor:pointer">';
       s += '<rect x="' + (p.x + b.l) + '" y="' + (p.y - b.up) + '" width="' + b.w + '" height="' + (b.up + b.dn) + '" fill="#fff" fill-opacity="0" stroke="none"/>';
@@ -267,11 +236,13 @@ var CAT = (function () {
       else s += '<g opacity=".95"><ellipse cx="' + p.x + '" cy="' + (p.y - 6) + '" rx="30" ry="12" fill="#fff" fill-opacity=".45" stroke-dasharray="6 5" stroke-width="2.2"/><text x="' + p.x + '" y="' + (p.y - 2) + '" font-size="11" text-anchor="middle" fill="' + K + '" stroke="none">' + sl.name + '</text></g>';
       s += '</g>';
     });
-    rest.filter(function (f) { return sides.indexOf(f) < 0; }).forEach(function (f) { s += drawFence(f); });
-    // 대문 (앞 울타리 가운데)
-    var gt = owned['yard.gate'] || 0, gy = H - 12;
-    s += '<g data-slot="yard.gate" style="cursor:pointer"><rect x="166" y="' + (gy - 85) + '" width="70" height="89" fill="#fff" fill-opacity="0" stroke="none"/>';
-    s += gt ? g(200, gy, 1, ART.gate(gt)) : '<g><ellipse cx="200" cy="' + (gy - 8) + '" rx="30" ry="12" fill="#fff" fill-opacity=".6" stroke-dasharray="6 5" stroke-width="2.2"/><text x="200" y="' + (gy - 4) + '" font-size="11" text-anchor="middle" fill="' + K + '" stroke="none">대문</text></g>';
+    fenceSpots().forEach(function (f) {
+      var nn = f.n < 10 ? '0' + f.n : '' + f.n, tt = owned['fence.' + nn] || 0;
+      s += slotHit('fence.' + nn, f.x, f.y, 16 * f.s + 4, 44 * f.s) + (tt ? fencePiece(f.x, f.y, f.s, tt) : emptyFence(f.x, f.y, f.s));
+    });
+    var gt = owned['yard.gate'] || 0, gy = WIDE.FENCE_Y;
+    s += '<g data-slot="yard.gate" style="cursor:pointer"><rect x="' + (WIDE.HX - 36) + '" y="' + (gy - 85) + '" width="72" height="89" fill="#fff" fill-opacity="0" stroke="none"/>';
+    s += gt ? g(WIDE.HX, gy, 1, ART.gate(gt)) : '<g><ellipse cx="' + WIDE.HX + '" cy="' + (gy - 8) + '" rx="30" ry="12" fill="#fff" fill-opacity=".7" stroke-dasharray="6 5" stroke-width="2.2"/><text x="' + WIDE.HX + '" y="' + (gy - 4) + '" font-size="11" text-anchor="middle" fill="' + K + '" stroke="none">대문</text></g>';
     s += '</g></svg>';
     return s;
   }

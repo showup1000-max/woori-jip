@@ -397,7 +397,7 @@
         Object.keys(ob).forEach(function (k) { map[k] = ob[k].tier; });
         var hasAny = Object.keys(map).length > 0;
         if (!hasAny) return h('div', { class: 'yard', html: ART.yard(d === n && n > 0 ? '모두 해냈어요!' : '오늘도 화이팅!') });
-        var b = h('div', { class: 'yardbox', html: CAT.yardSvg(map) });
+        var b = h('div', { class: 'yardbox', html: CAT.yardSvg(map, { view: [250, 40, 500, 540] }) });
         b.addEventListener('click', function () { S.tab = 'yard'; render(); });
         return b;
       })(),
@@ -452,7 +452,9 @@
   function yardView() {
     var map = {}, ob = ownedBySlot();
     Object.keys(ob).forEach(function (k) { map[k] = ob[k].tier; });
-    var box = h('div', { class: 'yardbox', html: CAT.yardSvg(map) });
+    var box = h('div', { class: 'yardbox wide', html: CAT.yardSvg(map) });
+    box.addEventListener('scroll', function () { S.yardScroll = box.scrollLeft; });
+    setTimeout(function () { box.scrollLeft = S.yardScroll != null ? S.yardScroll : Math.max(0, (box.scrollWidth - box.clientWidth) / 2); }, 0);
     box.addEventListener('click', function (e) {
       var el = e.target.closest ? e.target.closest('[data-slot]') : null;
       if (el) { S.sheet = el.getAttribute('data-slot'); render(); }
@@ -461,7 +463,7 @@
     return h('div', null,
       h('div', { class: 'card', style: 'padding:8px 12px' }, pctBar('우리 마당 설치율', yp)),
       box,
-      h('p', { class: 'small', style: 'text-align:center' }, '점선 자리나 물건을 눌러 사고 팔 수 있어요.'));
+      h('p', { class: 'small', style: 'text-align:center' }, '← 좌우로 밀어서 마당을 둘러보세요 →  점선 자리나 물건을 누르면 사고 팔 수 있어요.'));
   }
   function shopView() {
     var ob = ownedBySlot(), idx = priceIdx(), rows = [];
