@@ -411,7 +411,7 @@
         Object.keys(ob).forEach(function (k) { map[k] = ob[k].tier; });
         var hasAny = Object.keys(map).length > 0;
         if (!hasAny) return h('div', { class: 'yard', html: ART.yard(d === n && n > 0 ? '모두 해냈어요!' : '오늘도 화이팅!') });
-        var b = h('div', { class: 'yardbox', html: CAT.yardSvg(map, { view: [170, 110, 560, 670] }) });
+        var b = h('div', { class: 'yardbox', html: CAT.yardSvg(map, { view: [210, 110, 560, 670] }) });
         b.addEventListener('click', function () { S.tab = 'yard'; render(); });
         return b;
       })(),

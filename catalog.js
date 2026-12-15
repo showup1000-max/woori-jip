@@ -196,7 +196,7 @@ var CAT = (function () {
     return { l: l, r: r, w: r - l, up: -e[2] * s + 4, dn: e[3] * s, s: s };
   }
   /* ----- 넓은 마당 (좌우로 밀어서 보는 그림: 가로 1000 × 세로 580) ----- */
-  var WIDE = { W: 900, H: 786, HG: 520, HX: 450, HS: 1.75, FENCE_Y: 776, GS: 1.3 };
+  var WIDE = { W: 980, H: 786, HG: 520, HX: 490, HS: 1.75, FENCE_Y: 776, GS: 1.3, DX: 40 };
   // 물건 위치 [가운데 x, 발 밑 y]  뒤(y 작음)·중간·앞(y 큼)으로 어긋나게 → 사진처럼 깊이감
   var POS_WIDE = {
     tree2: [47, 480], tree1: [835, 482],
@@ -209,14 +209,15 @@ var CAT = (function () {
   var DOGS = [[218, 695, 1.3, 0], [841, 694, 1.3, 1]];
   function placeWide() {
     var P = {};
-    Object.keys(POS_WIDE).forEach(function (id) { P[id] = { x: POS_WIDE[id][0], y: POS_WIDE[id][1], s: box(id).s }; });
+    Object.keys(POS_WIDE).forEach(function (id) { P[id] = { x: POS_WIDE[id][0] + WIDE.DX, y: POS_WIDE[id][1], s: box(id).s }; });
     return P;
   }
-  function fenceSpots() {   // 20칸: 앞 12칸 + 집 뒤 양옆 8칸 (칸 하나가 널빤지 3개)
-    var out = [], i, n = 0;
-    for (i = 0; i < 12; i++) out.push({ n: ++n, x: 45 + i * (810 / 11), y: WIDE.FENCE_Y, s: 1.75 });
-    for (i = 0; i < 4; i++) out.push({ n: ++n, x: 40 + i * 65, y: WIDE.HG - 2, s: 1.5 });
-    for (i = 0; i < 4; i++) out.push({ n: ++n, x: 860 - i * 65, y: WIDE.HG - 2, s: 1.5 });
+  function fenceSpots() {   // 20칸: 앞 12칸(대문 양옆 6+6) + 왼쪽 4칸 + 오른쪽 4칸 (ㄷ자). 물건에 가려지지 않는 가장자리에 둠
+    var out = [], i, n = 0, ys = [506, 566, 626, 686], ss = [.95, 1.05, 1.15, 1.25];
+    for (i = 0; i < 6; i++) out.push({ n: ++n, x: 50 + i * 68, y: WIDE.FENCE_Y, s: 1.7 });
+    for (i = 0; i < 6; i++) out.push({ n: ++n, x: WIDE.W - 50 - i * 68, y: WIDE.FENCE_Y, s: 1.7 });
+    for (i = 0; i < 4; i++) out.push({ n: ++n, x: 22, y: ys[i], s: ss[i] });
+    for (i = 0; i < 4; i++) out.push({ n: ++n, x: WIDE.W - 22, y: ys[i], s: ss[i] });
     return out;
   }
   // owned: { 슬롯 : 등급 }  opt.view = [x,y,w,h] 를 주면 그 부분만 (홈 화면용, 폭 100%)
@@ -225,18 +226,18 @@ var CAT = (function () {
     var W = WIDE.W, H = WIDE.H, hg = WIDE.HG, POS = placeWide(), v = opt.view || [0, 0, W, H];
     var s = '<svg viewBox="' + v.join(' ') + '" xmlns="http://www.w3.org/2000/svg" ' + S + ' fill="none" style="display:block;' + (opt.view ? 'width:100%;height:auto' : 'height:clamp(380px,calc(100vh - 340px),560px);width:auto') + '">';
     s += R(0, 0, W, H, '#CDE7F5');
-    [[150, 100, 50, 15], [470, 60, 60, 16], [700, 150, 52, 15]].forEach(function (c) { s += '<ellipse cx="' + c[0] + '" cy="' + c[1] + '" rx="' + c[2] + '" ry="' + c[3] + '" fill="#fff"/>'; });
-    s += '<circle cx="820" cy="80" r="26" fill="#FFD84D"/>';
+    [[190, 100, 50, 15], [520, 60, 60, 16], [760, 150, 52, 15]].forEach(function (c) { s += '<ellipse cx="' + c[0] + '" cy="' + c[1] + '" rx="' + c[2] + '" ry="' + c[3] + '" fill="#fff"/>'; });
+    s += '<circle cx="890" cy="80" r="26" fill="#FFD84D"/>';
     s += '<path d="M0 ' + (hg - 30) + 'Q' + (W / 4) + ' ' + (hg - 80) + ' ' + (W / 2) + ' ' + (hg - 40) + 'T' + W + ' ' + (hg - 50) + 'V' + H + 'H0Z" fill="#BCDD8D"/><path d="M0 ' + (hg - 4) + 'H' + W + 'V' + H + 'H0Z" fill="#A9D679"/>';
-    function drawF(f) { var nn = f.n < 10 ? '0' + f.n : '' + f.n, tt = owned['fence.' + nn] || 0; return slotHit('fence.' + nn, f.x, f.y, 40 * f.s + 4, 44 * f.s) + (tt ? fencePiece(f.x, f.y, f.s, tt) : emptyFence(f.x, f.y, f.s)); }
+    function drawF(f) { var nn = f.n < 10 ? '0' + f.n : '' + f.n, tt = owned['fence.' + nn] || 0; return '<g data-slot="fence.' + nn + '" style="cursor:pointer"><rect x="' + (f.x - 20 * f.s - 3) + '" y="' + (f.y - 44 * f.s - 3) + '" width="' + (40 * f.s + 6) + '" height="' + (44 * f.s + 6) + '" fill="#fff" fill-opacity="0" stroke="none"/>' + (tt ? fencePiece(f.x, f.y, f.s, tt) : emptyFence(f.x, f.y, f.s)) + '</g>'; }
     var FS = fenceSpots();
-    FS.filter(function (f) { return f.s <= 1.5; }).forEach(function (f) { s += drawF(f); });
+    FS.filter(function (f) { return f.s < 1.5; }).forEach(function (f) { s += drawF(f); });
     s += '<g transform="translate(' + WIDE.HX + ',' + hg + ') scale(' + WIDE.HS + ') translate(-200,-240)">' +
       R(130, 112, 140, 122, '#FAF0D2', 2) + P('112,116 200,48 288,116', '#C9684A') + R(236, 56, 22, 36, '#9B6A3F', 2) + R(184, 168, 32, 66, '#9B6A3F', 3) + C(209, 202, 2.4, K) + R(146, 134, 30, 30, '#BFE5F5', 2) + R(224, 134, 30, 30, '#BFE5F5', 2) + R(130, 232, 140, 8, '#D9CDAA', 1) + '</g>';
     var drawn = YARD.filter(function (x) { return x.id !== 'gate'; }).map(function (sl) { return { y: POS[sl.id].y, sl: sl }; });
     DOGS.forEach(function (d) { drawn.push({ y: d[1], dog: d }); });
     drawn.sort(function (a, b) { return a.y - b.y; }).forEach(function (it) {
-      if (it.dog) { var d = it.dog; s += '<g data-decor="dog" style="pointer-events:none"' + (d[3] ? ' transform="translate(' + d[0] + ',0) scale(-1,1) translate(' + (-d[0]) + ',0)"' : '') + '>' + window.ART.pet('dog', d[0], d[1], d[2]) + '</g>'; return; }
+      if (it.dog) { var d = it.dog; s += '<g data-decor="dog" style="pointer-events:none"' + (d[3] ? ' transform="translate(' + (d[0] + WIDE.DX) + ',0) scale(-1,1) translate(' + (-(d[0] + WIDE.DX)) + ',0)"' : '') + '>' + window.ART.pet('dog', d[0] + WIDE.DX, d[1], d[2]) + '</g>'; return; }
       var sl = it.sl;
       var p = POS[sl.id], b = box(sl.id), tier = owned['yard.' + sl.id] || 0;
       s += '<g data-slot="yard.' + sl.id + '" style="cursor:pointer">';
@@ -245,9 +246,9 @@ var CAT = (function () {
       else s += '<g opacity=".95"><ellipse cx="' + p.x + '" cy="' + (p.y - 6) + '" rx="30" ry="12" fill="#fff" fill-opacity=".45" stroke-dasharray="6 5" stroke-width="2.2"/><text x="' + p.x + '" y="' + (p.y - 2) + '" font-size="11" text-anchor="middle" fill="' + K + '" stroke="none">' + sl.name + '</text></g>';
       s += '</g>';
     });
-    FS.filter(function (f) { return f.s > 1.5; }).forEach(function (f) { s += drawF(f); });
+    FS.filter(function (f) { return f.s >= 1.5; }).forEach(function (f) { s += drawF(f); });
     var gt = owned['yard.gate'] || 0, gy = WIDE.FENCE_Y;
-    s += '<g data-slot="yard.gate" style="cursor:pointer"><rect  x="' + (WIDE.HX - 48) + '" y="' + (gy - 110) + '" width="96" height="114" fill="#fff" fill-opacity="0" stroke="none"/>';
+    s += '<g data-slot="yard.gate" style="cursor:pointer"><rect  x="' + (WIDE.HX - 42) + '" y="' + (gy - 110) + '" width="84" height="114" fill="#fff" fill-opacity="0" stroke="none"/>';
     s += gt ? g(WIDE.HX, gy, WIDE.GS, ART.gate(gt)) : '<g><ellipse cx="' + WIDE.HX + '" cy="' + (gy - 8) + '" rx="30" ry="12" fill="#fff" fill-opacity=".7" stroke-dasharray="6 5" stroke-width="2.2"/><text x="' + WIDE.HX + '" y="' + (gy - 4) + '" font-size="11" text-anchor="middle" fill="' + K + '" stroke="none">대문</text></g>';
     s += '</g></svg>';
     return s;
