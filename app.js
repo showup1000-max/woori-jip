@@ -271,7 +271,7 @@
     return h('div', { class: 'scr', style: 'padding-bottom:0' }, top, body, navView(), S.sheet ? sheetView() : null);
   }
   function navView() {
-    var names = ['체크', '홈', '마당', '상점'], keys = ['check', 'home', 'yard', 'shop'];
+    var names = ['체크', '홈', '꾸미기', '상점'], keys = ['check', 'home', 'yard', 'shop'];
     return h('div', { class: 'nv' }, names.map(function (n, i) {
       return h('button', { class: 'wood' + (S.tab === keys[i] ? ' on' : ''), onclick: function () {
         S.tab = keys[i]; S.editing = false; S.adding = false; render();
@@ -463,7 +463,30 @@
     CAT.PLACES.forEach(function (pl) { kids.push(pctBar(pl.name, placePct(pl), pl.ready !== false)); });
     return h('div', { class: 'card' }, kids);
   }
+  function placeChips() {   // 마당·방 고르는 줄 (옆으로 밀 수 있음)
+    var ids = ['yard'].concat(CAT.ROOM_ORDER), kids = ids.map(function (id) {
+      var nm = id === 'yard' ? '마당' : CAT.ROOMS[id].name;
+      return h('button', { class: 'chip' + ((S.place || 'yard') === id ? ' on' : ''), onclick: function () { S.place = id; S.sheet = ''; render(); } }, nm);
+    });
+    return h('div', { class: 'chips' }, kids);
+  }
+  function placeById(id) { return CAT.PLACES.filter(function (p) { return p.id === id; })[0]; }
+  function roomView(rid) {
+    var map = {}, ob = ownedBySlot();
+    Object.keys(ob).forEach(function (k) { map[k] = ob[k].tier; });
+    var box = h('div', { class: 'roombox', html: CAT.roomSvg(rid, map) });
+    box.addEventListener('click', function (e) {
+      var el = e.target.closest ? e.target.closest('[data-slot]') : null;
+      if (el) { S.sheet = el.getAttribute('data-slot'); render(); }
+    });
+    return h('div', null,
+      placeChips(),
+      h('div', { class: 'card', style: 'padding:8px 12px' }, pctBar(CAT.ROOMS[rid].name + ' 설치율', placePct(placeById(rid)))),
+      box,
+      h('p', { class: 'small', style: 'text-align:center' }, '점선 자리나 물건을 누르면 사고 팔 수 있어요. 벽지·바닥·펫도 눌러 보세요.'));
+  }
   function yardView() {
+    if (S.place && S.place !== 'yard') return roomView(S.place);
     var map = {}, ob = ownedBySlot();
     Object.keys(ob).forEach(function (k) { map[k] = ob[k].tier; });
     var box = h('div', { class: 'yardbox wide', html: CAT.yardSvg(map) });
@@ -475,24 +498,33 @@
     });
     var yp = placePct(CAT.PLACES[0]);
     return h('div', null,
+      placeChips(),
       h('div', { class: 'card', style: 'padding:8px 12px' }, pctBar('우리 마당 설치율', yp)),
       box,
       h('p', { class: 'small', style: 'text-align:center' }, '← 좌우로 밀어서 마당을 둘러보세요 →  점선 자리나 물건을 누르면 사고 팔 수 있어요.'));
   }
   function shopView() {
-    var ob = ownedBySlot(), idx = priceIdx(), rows = [];
-    CAT.YARD.forEach(function (sl) {
-      var slot = 'yard.' + sl.id, cur = ob[slot], first = idx[slot + '.1'];
-      rows.push(h('button', { class: 'srow', onclick: function () { S.sheet = slot; render(); } },
-        h('span', { class: 'sn' }, sl.name),
-        h('span', { class: 'ss' }, cur ? (sl.t[cur.tier - 1] + ' (' + cur.tier + '/3)') : '비어 있음'),
-        h('b', null, first ? first.price + '골드~' : '')));
-    });
-    var fo = 0; for (var i = 1; i <= 20; i++) if (ob['fence.' + (i < 10 ? '0' + i : i)]) fo++;
-    var others = CAT.PLACES.slice(1).map(function (pl) { return pctBar(pl.name + ' (예산 ' + pl.budget + '골드)', placePct(pl), false); });
+    var ob = ownedBySlot(), idx = priceIdx(), rows = [], pid = S.place || 'yard', pl = placeById(pid);
+    function row(slot, name, tiers) {
+      var cur = ob[slot], first = idx[slot + '.1'];
+      return h('button', { class: 'srow', onclick: function () { S.sheet = slot; render(); } },
+        h('span', { class: 'sn' }, name),
+        h('span', { class: 'ss' }, cur ? (tiers[cur.tier - 1] + ' (' + cur.tier + '/3)') : '비어 있음'),
+        h('b', null, first ? first.price + '골드~' : ''));
+    }
+    var title, note = '';
+    if (pid === 'yard') {
+      CAT.YARD.forEach(function (sl) { rows.push(row('yard.' + sl.id, sl.name, sl.t)); });
+      var fo = 0; for (var i = 1; i <= 20; i++) if (ob['fence.' + (i < 10 ? '0' + i : i)]) fo++;
+      title = '마당 상점'; note = '울타리 ' + fo + '/20칸 · 울타리는 꾸미기 탭의 마당에서 칸을 눌러 사요.';
+    } else {
+      CAT.roomSlots(pid).forEach(function (r) { rows.push(row(r.slot, r.name, r.tiers)); });
+      title = CAT.ROOMS[pid].name + ' 상점'; note = '물건을 누르면 등급을 고르고 사고 팔 수 있어요.';
+    }
     return h('div', null,
-      h('div', { class: 'card' }, h('h2', null, '마당 상점'), h('p', { class: 'small' }, '울타리 ' + fo + '/20칸 · 울타리는 마당 화면에서 칸을 눌러 사요.'), rows),
-      h('div', { class: 'card' }, h('h2', null, '다른 구역'), h('p', { class: 'small' }, '거실·부엌 등은 곧 열려요.'), others));
+      placeChips(),
+      h('div', { class: 'card' }, h('h2', null, title), h('p', { class: 'small' }, note), rows),
+      h('div', { class: 'card', style: 'padding:8px 12px' }, pctBar(pl.name + ' 설치율', placePct(pl))));
   }
   function sheetView() {
     var slot = S.sheet, info = CAT.slotInfo(slot);
