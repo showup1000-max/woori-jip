@@ -412,6 +412,7 @@
         var hasAny = Object.keys(map).length > 0;
         if (!hasAny) return h('div', { class: 'yard', html: ART.yard(d === n && n > 0 ? '모두 해냈어요!' : '오늘도 화이팅!') });
         var b = h('div', { class: 'yardbox', html: CAT.yardSvg(map, { view: [210, 110, 560, 670] }) });
+        applyOff(b, map);
         b.addEventListener('click', function () { S.tab = 'yard'; render(); });
         return b;
       })(),
@@ -463,6 +464,68 @@
     CAT.PLACES.forEach(function (pl) { kids.push(pctBar(pl.name, placePct(pl), pl.ready !== false)); });
     return h('div', { class: 'card' }, kids);
   }
+  /* ---------- 위치 조정 (물건을 끌어서 옮기기, 이 폰에 저장) ---------- */
+  var OFF = {};
+  try { OFF = JSON.parse(LS.get('wj_off') || '{}') || {}; } catch (e) { OFF = {}; }
+  function movable(slot) { return !/^(fence\.|walls\.)/.test(slot) && slot !== 'yard.gate'; }
+  function saveOff() { LS.set('wj_off', JSON.stringify(OFF)); }
+  function applyOff(box, map) {
+    var els = box.querySelectorAll('[data-slot]');
+    for (var i = 0; i < els.length; i++) {
+      var sl = els[i].getAttribute('data-slot'), o = OFF[sl];
+      if (o && map[sl] && movable(sl)) els[i].setAttribute('transform', 'translate(' + o[0] + ',' + o[1] + ')');
+    }
+  }
+  function enableDrag(box, map) {
+    var svg = box.querySelector('svg'), els = box.querySelectorAll('[data-slot]');
+    for (var i = 0; i < els.length; i++) {
+      var sl = els[i].getAttribute('data-slot');
+      if (map[sl] && movable(sl)) { els[i].style.touchAction = 'none'; els[i].style.cursor = 'grab'; els[i].classList.add('movable'); }
+    }
+    box.addEventListener('pointerdown', function (e) {
+      var el = e.target.closest ? e.target.closest('[data-slot]') : null;
+      if (!el) return;
+      var slot = el.getAttribute('data-slot');
+      if (!map[slot] || !movable(slot)) return;
+      e.preventDefault();
+      var inv = svg.getScreenCTM().inverse();
+      function pt(ev) { var p = svg.createSVGPoint(); p.x = ev.clientX; p.y = ev.clientY; return p.matrixTransform(inv); }
+      var p0 = pt(e), base = (OFF[slot] || [0, 0]).slice(), last = base.slice(), sb = svg.getBoundingClientRect();
+      try { el.setPointerCapture(e.pointerId); } catch (x) {}
+      el.style.opacity = '.8';
+      function move(ev) {
+        var p = pt(ev), o = [Math.round(base[0] + p.x - p0.x), Math.round(base[1] + p.y - p0.y)];
+        el.setAttribute('transform', 'translate(' + o[0] + ',' + o[1] + ')');
+        var r = el.getBoundingClientRect();
+        if (r.left < sb.left - 2 || r.right > sb.right + 2 || r.top < sb.top - 2 || r.bottom > sb.bottom + 2) { el.setAttribute('transform', 'translate(' + last[0] + ',' + last[1] + ')'); return; }
+        last = o;
+      }
+      function up() {
+        el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up);
+        el.style.opacity = '';
+        OFF[slot] = last; saveOff();
+      }
+      el.addEventListener('pointermove', move); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+    });
+  }
+  function editBar(prefixTest) {
+    return h('div', { class: 'card', style: 'padding:8px 12px;display:flex;gap:8px;align-items:center;justify-content:space-between' },
+      h('button', { class: 'chip' + (S.move ? ' on' : ''), onclick: function () { S.move = !S.move; render(); } }, S.move ? '위치 조정 끄기' : '위치 조정'),
+      S.move ? h('button', { class: 'chip', onclick: function () {
+        Object.keys(OFF).forEach(function (k) { if (prefixTest(k)) delete OFF[k]; });
+        saveOff(); render();
+      } }, '원래대로') : h('span', { class: 'small' }, '산 물건을 끌어서 옮길 수 있어요'));
+  }
+  function wireBox(box, map, prefixTest) {
+    applyOff(box, map);
+    if (S.move) enableDrag(box, map);
+    box.addEventListener('click', function (e) {
+      if (S.move) return;
+      var el = e.target.closest ? e.target.closest('[data-slot]') : null;
+      if (el) { S.sheet = el.getAttribute('data-slot'); render(); }
+    });
+  }
+
   function placeChips() {   // 마당·방 고르는 줄 (옆으로 밀 수 있음)
     var ids = ['yard'].concat(CAT.ROOM_ORDER), kids = ids.map(function (id) {
       var nm = id === 'yard' ? '마당' : CAT.ROOMS[id].name;
@@ -475,12 +538,10 @@
     var map = {}, ob = ownedBySlot();
     Object.keys(ob).forEach(function (k) { map[k] = ob[k].tier; });
     var box = h('div', { class: 'roombox', html: CAT.roomSvg(rid, map) });
-    box.addEventListener('click', function (e) {
-      var el = e.target.closest ? e.target.closest('[data-slot]') : null;
-      if (el) { S.sheet = el.getAttribute('data-slot'); render(); }
-    });
+    wireBox(box, map);
     return h('div', null,
       placeChips(),
+      editBar(function (k) { return k.indexOf(rid + '.') === 0 || k === 'pets.' + rid; }),
       h('div', { class: 'card', style: 'padding:8px 12px' }, pctBar(CAT.ROOMS[rid].name + ' 설치율', placePct(placeById(rid)))),
       box,
       h('p', { class: 'small', style: 'text-align:center' }, '점선 자리나 물건을 누르면 사고 팔 수 있어요. 벽지·바닥·펫도 눌러 보세요.'));
@@ -492,13 +553,11 @@
     var box = h('div', { class: 'yardbox wide', html: CAT.yardSvg(map) });
     box.addEventListener('scroll', function () { S.yardScroll = box.scrollLeft; });
     setTimeout(function () { box.scrollLeft = S.yardScroll != null ? S.yardScroll : Math.max(0, (box.scrollWidth - box.clientWidth) / 2); }, 0);
-    box.addEventListener('click', function (e) {
-      var el = e.target.closest ? e.target.closest('[data-slot]') : null;
-      if (el) { S.sheet = el.getAttribute('data-slot'); render(); }
-    });
+    wireBox(box, map);
     var yp = placePct(CAT.PLACES[0]);
     return h('div', null,
       placeChips(),
+      editBar(function (k) { return k.indexOf('yard.') === 0; }),
       h('div', { class: 'card', style: 'padding:8px 12px' }, pctBar('우리 마당 설치율', yp)),
       box,
       h('p', { class: 'small', style: 'text-align:center' }, '← 좌우로 밀어서 마당을 둘러보세요 →  점선 자리나 물건을 누르면 사고 팔 수 있어요.'));
