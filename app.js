@@ -29,6 +29,23 @@
     del: function (k) { if (DEMO_MODE) return; try { window.localStorage.removeItem(k); } catch (e) {} IDB.del(k).catch(function () {}); }
   };
 
+  // 초대 링크로 들어온 경우: 주소 뒤 #join=… 안에 서버 주소와 인증 번호가 들어 있어요. 저장하고 주소창에서는 지웁니다.
+  function b64enc(o) { return btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+  function b64dec(t) { t = t.replace(/-/g, '+').replace(/_/g, '/'); while (t.length % 4) t += '='; return JSON.parse(decodeURIComponent(escape(atob(t)))); }
+  var JOINED = false;
+  if (!DEMO_MODE) {
+    var jm = /[#&]join=([A-Za-z0-9_\-]+)/.exec(window.location.hash || '');
+    if (jm) {
+      try {
+        var jd = b64dec(jm[1]);
+        if (jd && typeof jd.u === 'string' && jd.u.indexOf('https://script.google.com/') === 0 && typeof jd.t === 'string' && jd.t) {
+          LS.set('wj_url', jd.u); LS.set('wj_token', jd.t); LS.set('wj_mode', 'together'); LS.del('wj_user'); JOINED = true;
+        }
+      } catch (e) {}
+      try { window.history.replaceState(null, '', window.location.pathname + window.location.search); } catch (e) {}
+    }
+  }
+  window.addEventListener('hashchange', function () { if (/join=/.test(window.location.hash)) window.location.reload(); });
   // 사용 방식: 'solo'(혼자하기, 이 폰 안에만 저장) / 'together'(친구랑 함께, 구글 시트). 처음 쓰는 사람은 고르게 합니다.
   var MODE = DEMO_MODE ? 'demo' : (LS.get('wj_mode') || (LS.get('wj_token') ? 'together' : ''));
   var SOLO = MODE === 'solo';
@@ -275,6 +292,8 @@
           mutate('rename', { name: nm }, '이름을 바꿨어요.');
         } }, '내 이름 바꾸기')) : h('div', { class: 'fld' }, h('button', { class: 'wood wide', onclick: function () { S.cfg.user = ''; LS.del('wj_user'); go('pick'); } }, '프로필 바꾸기')),
         DEMO_MODE ? demoTools() : (SOLO ? null : h('div', { class: 'fld' }, h('button', { class: 'wood wide', onclick: function () { S.setupMsg = ''; go('setup'); } }, '연결 다시 설정'))),
+        (!DEMO_MODE && !SOLO && S.cfg.url && S.cfg.token) ? h('div', { class: 'fld' }, h('button', { class: 'wood wide', onclick: inviteFriend }, '친구 초대 링크 보내기')) : null,
+        SOLO ? h('p', { class: 'small' }, '친구가 보낸 초대 링크를 열면 자동으로 함께하기로 바뀌어요. 혼자하기 기록은 이 폰에 그대로 남아요.') : null,
         DEMO_MODE ? null : h('div', { class: 'fld' }, h('button', { class: 'wood wide', onclick: function () {
           if (!window.confirm((SOLO ? '혼자하기 기록은 이 폰에 그대로 남아 있어요. ' : '함께하기 기록은 구글 시트에 그대로 남아 있어요. ') + '사용 방식을 다시 고를까요?')) return;
           LS.del('wj_mode'); MODE = ''; SOLO = false; S.state = null; S.loginDay = ''; go('mode');
@@ -282,6 +301,16 @@
         h('div', { class: 'fld' }, h('button', { class: 'wood wide on', onclick: function () { go('main'); } }, '닫기'))));
   }
 
+
+  /* ---------- 친구 초대 링크 ---------- */
+  function inviteFriend() {
+    if (!window.confirm('이 링크를 여는 사람은 우리 시트의 기록을 보고 고칠 수 있어요. 믿는 친구에게만, 1:1 대화로 보내 주세요. 링크를 만들까요?')) return;
+    var link = window.location.origin + window.location.pathname + '#join=' + b64enc({ u: S.cfg.url, t: S.cfg.token });
+    var text = '우리집꾸미기 같이 해요! 이 링크를 폰에서 열고 "시작하기"를 누르세요.';
+    if (navigator.share) { navigator.share({ title: '우리집꾸미기 초대', text: text, url: link }).catch(function () {}); return; }
+    if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(text + '\n' + link).then(function () { toast('초대 링크를 복사했어요. 친구에게 붙여 넣어 보내세요.'); }).catch(function () { window.prompt('아래 글을 복사해서 친구에게 보내세요', text + '\n' + link); }); return; }
+    window.prompt('아래 글을 복사해서 친구에게 보내세요', text + '\n' + link);
+  }
 
   /* ---------- 연습 모드 도구 ---------- */
   function demoTools() {
