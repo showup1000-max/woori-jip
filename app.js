@@ -29,6 +29,10 @@
     del: function (k) { if (DEMO_MODE) return; try { window.localStorage.removeItem(k); } catch (e) {} IDB.del(k).catch(function () {}); }
   };
 
+  // 사용 방식: 'solo'(혼자하기, 이 폰 안에만 저장) / 'together'(친구랑 함께, 구글 시트). 처음 쓰는 사람은 고르게 합니다.
+  var MODE = DEMO_MODE ? 'demo' : (LS.get('wj_mode') || (LS.get('wj_token') ? 'together' : ''));
+  var SOLO = MODE === 'solo';
+
   var S = {
     cfg: { url: LS.get('wj_url') || DEFAULT_URL, token: LS.get('wj_token') || '', user: LS.get('wj_user') || '' },
     state: null,        // 서버에서 받은 전체 상태
@@ -78,7 +82,7 @@
     var body = { token: S.cfg.token, action: action };
     Object.keys(payload || {}).forEach(function (k) { body[k] = payload[k]; });
     if (S.date) body.date = S.date;   // 보고 있는 날짜(비어 있으면 서버가 오늘로 처리)
-    if (DEMO_MODE) return window.DEMO.call(action, body);   // 연습 모드: 가짜 서버
+    if (DEMO_MODE || SOLO) return window.DEMO.call(action, body);   // 연습 모드: 가짜 서버
     return fetch(S.cfg.url, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },   // 사전 확인 요청 없이 보내려고 글자 형식으로 보냄
@@ -148,7 +152,7 @@
   function render() {
     var app = document.getElementById('app');
     app.innerHTML = '';
-    var fn = { splash: splashView, loading: loadingView, setup: setupView, pick: pickView, main: mainView, settings: settingsView }[S.screen];
+    var fn = { splash: splashView, mode: modeView, loading: loadingView, setup: setupView, pick: pickView, main: mainView, settings: settingsView }[S.screen];
     app.appendChild(fn());
     var ni = document.getElementById('ni');
     if (ni) ni.focus();
@@ -161,7 +165,34 @@
       h('div', { class: 'go' }, h('button', { class: 'wood wide', onclick: start }, DEMO_MODE ? '연습 시작하기' : '시작하기'),
         DEMO_MODE ? null : h('button', { class: 'wood wide ghost', style: 'margin-top:10px', onclick: function () { window.location.href = window.location.pathname + '?demo=1'; } }, '연습해 보기')));
   }
+  function initSolo() {   // 혼자하기: 이 폰 안의 기록을 열고, 예비 저장소(IndexedDB)에도 복사해 둡니다
+    window.DEMO.setSolo(true, function (k, v) { IDB.set(k, v).catch(function () {}); });
+    var has = null; try { has = window.localStorage.getItem('wj_solo'); } catch (e) {}
+    if (has) { IDB.set('wj_solo', has).catch(function () {}); return Promise.resolve(); }
+    return IDB.get('wj_solo').then(function (v) { if (v) { try { window.localStorage.setItem('wj_solo', v); } catch (e) {} } }).catch(function () {});
+  }
+  function pickMode(m) {
+    MODE = m; SOLO = m === 'solo'; LS.set('wj_mode', m); S.state = null; S.loginDay = '';
+    if (!SOLO) S.cfg.user = LS.get('wj_user') || '';
+    start();
+  }
+  function modeView() {
+    return h('div', { class: 'scr' },
+      h('div', { class: 'card', style: 'margin-top:16px;text-align:center' },
+        h('h2', null, '어떻게 할까요?'),
+        h('p', { class: 'small' }, '나중에 설정에서 바꿀 수 있어요.'),
+        h('div', { class: 'fld' }, h('button', { class: 'wood wide on', onclick: function () { pickMode('solo'); } }, '혼자하기')),
+        h('p', { class: 'small' }, '나 혼자 체크리스트를 하고 골드로 집을 꾸며요. 기록은 이 폰 안에만 저장돼요.'),
+        h('div', { class: 'fld' }, h('button', { class: 'wood wide', onclick: function () { pickMode('together'); } }, '친구랑 함께하기')),
+        h('p', { class: 'small' }, '두 사람이 구글 시트로 연결돼서 골드와 집을 같이 써요.')));
+  }
   function start() {
+    if (!DEMO_MODE && !MODE) { go('mode'); return; }
+    if (SOLO) {
+      go('loading');
+      initSolo().then(function () { S.cfg.user = 'A'; return loadState(); }).then(function () { go('main'); }).catch(function (e) { S.setupMsg = (e && e.message) || '문제가 생겼어요.'; go('mode'); });
+      return;
+    }
     if (!DEMO_MODE && (!S.cfg.url || !S.cfg.token)) { go('setup'); return; }
     go('loading');
     loadState().then(function () {
@@ -235,10 +266,19 @@
     return h('div', { class: 'scr' },
       h('div', { class: 'card', style: 'margin-top:12px' },
         h('h2', null, '설정'),
-        h('p', null, '지금 프로필: ', u ? u.name : '(없음)'),
+        h('p', null, '지금 프로필: ', u ? u.name : '(없음)', DEMO_MODE ? '' : (SOLO ? ' · 혼자하기' : ' · 친구랑 함께')),
         soundBtn('효과음', 'sfx'), soundBtn('배경음악', 'bgm'),
-        h('div', { class: 'fld' }, h('button', { class: 'wood wide', onclick: function () { S.cfg.user = ''; LS.del('wj_user'); go('pick'); } }, '프로필 바꾸기')),
-        DEMO_MODE ? demoTools() : h('div', { class: 'fld' }, h('button', { class: 'wood wide', onclick: function () { S.setupMsg = ''; go('setup'); } }, '연결 다시 설정')),
+        SOLO ? h('div', { class: 'fld' }, h('button', { class: 'wood wide', onclick: function () {
+          var nm = window.prompt('이름을 적어 주세요 (1~8글자)', u ? u.name : '');
+          if (nm === null) return; nm = nm.trim();
+          if (!nm || Array.from(nm).length > 8 || /^[=+\-@]/.test(nm)) { toast('이름은 1~8글자로, = + - @ 로 시작하지 않게 적어 주세요.'); return; }
+          mutate('rename', { name: nm }, '이름을 바꿨어요.');
+        } }, '내 이름 바꾸기')) : h('div', { class: 'fld' }, h('button', { class: 'wood wide', onclick: function () { S.cfg.user = ''; LS.del('wj_user'); go('pick'); } }, '프로필 바꾸기')),
+        DEMO_MODE ? demoTools() : (SOLO ? null : h('div', { class: 'fld' }, h('button', { class: 'wood wide', onclick: function () { S.setupMsg = ''; go('setup'); } }, '연결 다시 설정'))),
+        DEMO_MODE ? null : h('div', { class: 'fld' }, h('button', { class: 'wood wide', onclick: function () {
+          if (!window.confirm((SOLO ? '혼자하기 기록은 이 폰에 그대로 남아 있어요. ' : '함께하기 기록은 구글 시트에 그대로 남아 있어요. ') + '사용 방식을 다시 고를까요?')) return;
+          LS.del('wj_mode'); MODE = ''; SOLO = false; S.state = null; S.loginDay = ''; go('mode');
+        } }, '사용 방식 바꾸기')),
         h('div', { class: 'fld' }, h('button', { class: 'wood wide on', onclick: function () { go('main'); } }, '닫기'))));
   }
 
@@ -465,14 +505,26 @@
     return h('div', { class: 'card' }, kids);
   }
   /* ---------- 위치 조정 (물건을 끌어서 옮기기, 이 폰에 저장) ---------- */
-  var OFF = {};
-  try { OFF = JSON.parse(LS.get('wj_off') || '{}') || {}; } catch (e) { OFF = {}; }
+  var OFFL = {};   // 이 폰에만 저장한 위치 (서버가 위치 저장을 못 하는 옛 버전일 때 대신 씁니다)
+  try { OFFL = JSON.parse(LS.get('wj_off') || '{}') || {}; } catch (e) { OFFL = {}; }
+  function offs() { return (S.state && S.state.positions) || OFFL; }   // 서버가 주는 위치가 있으면 두 사람이 같이 봅니다
+  function setOff(slot, v) {
+    OFFL[slot] = v; LS.set('wj_off', JSON.stringify(OFFL));
+    if (S.state && S.state.positions) S.state.positions[slot] = v;
+    if (!SOLO && !DEMO_MODE && !(S.state && S.state.positions)) return;
+    enqueue(function () { return api('setPos', { userId: S.cfg.user, slot: slot, dx: v[0], dy: v[1] }); }).then(function (st) { if (st && st.positions && S.state) S.state.positions = st.positions; }).catch(function () {});
+  }
+  function clearOff(test) {
+    var ks = Object.keys(offs()).filter(test);
+    ks.forEach(function (k) { delete OFFL[k]; if (S.state && S.state.positions) delete S.state.positions[k]; });
+    LS.set('wj_off', JSON.stringify(OFFL));
+    if (ks.length && (SOLO || DEMO_MODE || (S.state && S.state.positions))) enqueue(function () { return api('resetPos', { userId: S.cfg.user, slots: ks }); }).catch(function () {});
+  }
   function movable(slot) { return !/^(fence\.|walls\.)/.test(slot) && slot !== 'yard.gate'; }
-  function saveOff() { LS.set('wj_off', JSON.stringify(OFF)); }
   function applyOff(box, map) {
     var els = box.querySelectorAll('[data-slot]');
     for (var i = 0; i < els.length; i++) {
-      var sl = els[i].getAttribute('data-slot'), o = OFF[sl];
+      var sl = els[i].getAttribute('data-slot'), o = offs()[sl];
       if (o && map[sl] && movable(sl)) els[i].setAttribute('transform', 'translate(' + o[0] + ',' + o[1] + ')');
     }
   }
@@ -490,7 +542,7 @@
       e.preventDefault();
       var inv = svg.getScreenCTM().inverse();
       function pt(ev) { var p = svg.createSVGPoint(); p.x = ev.clientX; p.y = ev.clientY; return p.matrixTransform(inv); }
-      var p0 = pt(e), base = (OFF[slot] || [0, 0]).slice(), last = base.slice(), sb = svg.getBoundingClientRect();
+      var p0 = pt(e), base = (offs()[slot] || [0, 0]).slice(), last = base.slice(), sb = svg.getBoundingClientRect();
       try { el.setPointerCapture(e.pointerId); } catch (x) {}
       el.style.opacity = '.8';
       function move(ev) {
@@ -503,7 +555,7 @@
       function up() {
         el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up);
         el.style.opacity = '';
-        OFF[slot] = last; saveOff();
+        setOff(slot, last);
       }
       el.addEventListener('pointermove', move); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
     });
@@ -512,8 +564,7 @@
     return h('div', { class: 'card', style: 'padding:8px 12px;display:flex;gap:8px;align-items:center;justify-content:space-between' },
       h('button', { class: 'chip' + (S.move ? ' on' : ''), onclick: function () { S.move = !S.move; render(); } }, S.move ? '위치 조정 끄기' : '위치 조정'),
       S.move ? h('button', { class: 'chip', onclick: function () {
-        Object.keys(OFF).forEach(function (k) { if (prefixTest(k)) delete OFF[k]; });
-        saveOff(); render();
+        clearOff(prefixTest); render();
       } }, '원래대로') : h('span', { class: 'small' }, '산 물건을 끌어서 옮길 수 있어요'));
   }
   function wireBox(box, map, prefixTest) {
@@ -631,7 +682,7 @@
     return a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA');
   }
   function refresh() {
-    if (S.screen !== 'main' || S.adding || S.editing || S.busy || S.pending > 0 || typing()) return;
+    if (S.screen !== 'main' || S.move || S.adding || S.editing || S.busy || S.pending > 0 || typing()) return;
     loadState().then(function () { if (S.screen === 'main' && !typing()) render(); }).catch(function () {});
   }
   setInterval(refresh, 30000);
@@ -640,16 +691,17 @@
   /* ---------- 시작 ---------- */
   render();
   if (!DEMO_MODE) {
+    if (MODE) IDB.set('wj_mode', MODE).catch(function () {});
     // 브라우저가 저장 내용을 함부로 지우지 못하게 요청
     try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {}); } catch (e) {}
     // 기본 메모가 비었으면 예비 저장소에서 되살리고, 있으면 예비 저장소에도 복사
-    ['wj_url', 'wj_token', 'wj_user'].forEach(function (k) {
+    ['wj_url', 'wj_token', 'wj_user', 'wj_mode'].forEach(function (k) {
       var cur = LS.get(k);
       if (cur) { IDB.set(k, cur).catch(function () {}); return; }
       IDB.get(k).then(function (v) {
         if (!v) return;
         try { window.localStorage.setItem(k, v); } catch (e) {}
-        if (k === 'wj_url') S.cfg.url = v; else if (k === 'wj_token') S.cfg.token = v; else S.cfg.user = v;
+        if (k === 'wj_url') S.cfg.url = v; else if (k === 'wj_token') S.cfg.token = v; else if (k === 'wj_user') S.cfg.user = v; else if (k === 'wj_mode' && !MODE) { MODE = v; SOLO = v === 'solo'; }
       }).catch(function () {});
     });
   }

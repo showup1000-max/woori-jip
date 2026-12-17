@@ -3,7 +3,7 @@
  * 연습 자료는 이 브라우저의 'wj_demo' 칸에만 저장되고 진짜 데이터와 섞이지 않습니다. */
 (function () {
   'use strict';
-  var KEY = 'wj_demo';
+  var KEY = 'wj_demo', SOLO = false, onSave = null;
   function pad(n) { return (n < 10 ? '0' : '') + n; }
   function realToday() { var d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
   function addDays(ymd, n) { var t = new Date(ymd + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); }
@@ -13,8 +13,9 @@
     var t = realToday();
     return {
       today: t, seq: 10,
-      users: [{ id: 'A', name: '정현', pet: 'dog' }, { id: 'B', name: '친구', pet: 'cat' }],
-      items: [
+      users: SOLO ? [{ id: 'A', name: '나', pet: 'dog' }] : [{ id: 'A', name: '정현', pet: 'dog' }, { id: 'B', name: '친구', pet: 'cat' }],
+      positions: {},
+      items: SOLO ? [] : [
         { id: 'I1', userId: 'A', order: 1, text: '헬스 운동하기', active: true, created: addDays(t, -3) },
         { id: 'I2', userId: 'A', order: 2, text: '물 2잔 마시기', active: true, created: addDays(t, -3) },
         { id: 'I3', userId: 'A', order: 3, text: '책 10쪽 읽기', active: true, created: addDays(t, -3) },
@@ -28,7 +29,7 @@
     };
   }
   function load() { try { var j = JSON.parse(localStorage.getItem(KEY)); if (j && j.users) { j.prices = (window.WJ_PRICES || []); return j; } } catch (e) {} return fresh(); }
-  function save(d) { try { localStorage.setItem(KEY, JSON.stringify(d)); } catch (e) {} }
+  function save(d) { var j = JSON.stringify(d); try { localStorage.setItem(KEY, j); } catch (e) {} if (onSave) { try { onSave(KEY, j); } catch (e) {} } }
   function slotOf(code) { var p = String(code).split('.'); p.pop(); return p.join('.'); }
 
   function dateArg(d, req) {
@@ -49,6 +50,7 @@
         .map(function (i) { return { id: i.id, userId: i.userId, order: i.order, text: i.text, checked: !!chk[i.id] }; }),
       points: d.points,
       purchases: d.purchases.filter(function (p) { return p.owned; }),
+      positions: d.positions || {},
       prices: d.prices.map(function (p) { return { code: p.code, category: p.category, name: p.name, base: p.base, price: Math.max(1, Math.round(p.base * ((n + 2) / 15))) }; }),
       config: { baseCount: 13, monthCount: n, multiplier: (n + 2) / 15, priceMonth: d.today.slice(0, 7) }
     }));
@@ -100,6 +102,14 @@
       var t = d.purchases.filter(function (p) { return p.id === req.purchaseId && p.owned; })[0];
       if (!t) throw err('NO_ITEM', '이미 팔았거나 없는 구매 기록이에요.');
       t.owned = false; d.points += Math.floor(t.paid / 2);
+    } else if (action === 'setPos') {
+      if (!/^[a-z0-9_]+\.[a-z0-9_]+$/.test(String(req.slot)) || /^(fence|walls)\./.test(req.slot) || req.slot === 'yard.gate') throw err('BAD_REQUEST', '이 자리는 옮길 수 없어요.');
+      d.positions = d.positions || {}; d.positions[req.slot] = [Math.round(Number(req.dx)) || 0, Math.round(Number(req.dy)) || 0];
+    } else if (action === 'resetPos') {
+      d.positions = d.positions || {}; (req.slots || []).forEach(function (k) { delete d.positions[k]; });
+    } else if (action === 'rename') {
+      if (!SOLO) throw err('BAD_REQUEST', '혼자하기 모드에서만 바꿀 수 있어요.');
+      var nm = clean(req.name); d.users[0].name = nm; if (req.pet === 'dog' || req.pet === 'cat') d.users[0].pet = req.pet;
     } else if (action === 'login') {
       d.logins = d.logins || {};
       var lk = req.userId + '|' + d.today;
@@ -113,6 +123,7 @@
     return out;
   }
   window.DEMO = {
+    setSolo: function (on, cb) { SOLO = !!on; if (SOLO) KEY = 'wj_solo'; onSave = cb || null; },
     call: function (action, req) {
       return new Promise(function (ok, no) {
         setTimeout(function () { try { ok(run(action, req || {})); } catch (e) { no(e); } }, 60);
