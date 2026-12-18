@@ -139,21 +139,16 @@ var CAT = (function () {
   /* ----- 마당 자리: x,y = 그림 위치(발 밑), w,h = 누르는 영역 크기, s = 크기 ----- */
   var YARD = [
     { id: 'tree1', name: '큰나무', top: 90, x: 340, y: 262, w: 90, h: 120, s: 1, t: ['작은 나무', '푸른 나무', '열매 나무'] },
-    { id: 'tree2', name: '작은나무', top: 60, x: 52, y: 262, w: 56, h: 74, s: 1, t: ['어린 나무', '둥근 나무', '벚꽃 나무'] },
     { id: 'flowerbed', name: '꽃밭', top: 60, x: 292, y: 312, w: 96, h: 50, s: 1, t: ['작은 꽃밭', '알록달록 꽃밭', '나무틀 꽃밭'] },
     { id: 'mailbox', name: '우체통', top: 40, x: 366, y: 340, w: 44, h: 70, s: .9, t: ['나무 우체통', '빨간 우체통', '파란 꽃 우체통'] },
     { id: 'doghouse', name: '강아지집', top: 90, x: 52, y: 352, w: 80, h: 76, s: 1, t: ['작은 집', '파란 지붕 집', '큰 하트 집'] },
-    { id: 'path', name: '징검돌길', top: 45, x: 200, y: 396, w: 70, h: 160, s: 1, t: ['돌길', '둥근 돌길', '벽돌길'] },
     { id: 'bench', name: '벤치', top: 70, x: 124, y: 408, w: 70, h: 56, s: 1, t: ['나무 벤치', '등받이 벤치', '쿠션 벤치'] },
-    { id: 'lamp', name: '가로등', top: 55, x: 268, y: 398, w: 50, h: 100, s: 1, t: ['작은 등', '두 갈래 등', '랜턴 가로등'] },
-    { id: 'table', name: '야외 테이블', top: 100, x: 320, y: 440, w: 80, h: 90, s: 1, t: ['나무 테이블', '파라솔 테이블', '파티 테이블'] },
     { id: 'swing', name: '그네', top: 120, x: 60, y: 466, w: 84, h: 96, s: 1, t: ['나무 그네', '파란 그네', '쌍둥이 그네'] },
     { id: 'pond', name: '연못', top: 150, x: 150, y: 470, w: 100, h: 50, s: 1, t: ['작은 웅덩이', '수련 연못', '분수 연못'] },
-    { id: 'veg', name: '텃밭', top: 70, x: 232, y: 486, w: 92, h: 60, s: .85, t: ['새싹 텃밭', '채소 텃밭', '허수아비 텃밭'] },
     { id: 'gate', name: '대문', top: 70, x: 200, y: 556, w: 78, h: 80, s: 1, t: ['나무 대문', '흰 아치 대문', '장미 아치 대문'] }
   ];
   var FENCE_T = ['나무 말뚝', '흰 울타리', '꽃 울타리'];
-  var FENCE_N = 20;
+  var FENCE_N = 10;
 
   /* ----- 가격표 만들기 (서버 시트의 '가격표' 탭과 같은 값) ----- */
   var PRICES = [];
@@ -168,7 +163,7 @@ var CAT = (function () {
 
   /* ----- 구역 ----- (ready=false: 아직 못 만든 구역, budget = 최고가 합계 예산) */
   var PLACES = [
-    { id: 'yard', name: '마당', cats: ['마당', '울타리'], budget: 1220, ready: true },
+    { id: 'yard', name: '마당', cats: ['마당', '울타리'], budget: 790, ready: true },
     { id: 'living', name: '거실', budget: 620 }, { id: 'kitchen', name: '부엌', budget: 535 }, { id: 'room', name: '방', budget: 510 },
     { id: 'bath', name: '욕실', budget: 325 }, { id: 'study', name: '서재', budget: 275 }, { id: 'entrance', name: '현관', budget: 120 },
     { id: 'veranda', name: '베란다', budget: 180 }, { id: 'attic', name: '다락방', budget: 180 }, { id: 'rooftop', name: '옥상정원', budget: 155 },
@@ -188,7 +183,7 @@ var CAT = (function () {
   /* ----- 마당 배치 (겹치지 않게 자동으로 자리 잡기) -----
      EXT = 각 물건 그림이 차지하는 최대 범위 [왼쪽, 오른쪽, 위, 아래] (크기 1배 기준) */
   var EXT = { tree1: [-40, 40, -90, 0], tree2: [-23, 23, -55, 0], sunflower: [-35, 35, -73, 0], flowerbed: [-42, 42, -34, 6], mailbox: [-18, 27, -62, 5], doghouse: [-36, 52, -84, 0], path: [-31, 27, -167, 1], bench: [-30, 43, -40, 0], lamp: [-27, 27, -94, 0], table: [-44, 44, -85, 0], swing: [-34, 34, -78, 0], pond: [-44, 44, -51, 8], veg: [-42, 60, -74, 0], bbq: [-40, 40, -88, 0], shed: [-62, 72, -82, 3], greenhouse: [-54, 54, -70, 3], birdbath: [-24, 24, -42, 3], pot: [-33, 34, -48, 0], gate: [-34, 35, -81, 0] };
-  var SC = { tree1: 1.28, tree2: 1.28, flowerbed: 1.2, mailbox: 1.16, doghouse: 1.2, path: .55, bench: 1.2, lamp: 1.16, table: 1.16, swing: 1.16, pond: 1.2, veg: 1.2 };   // 크기를 따로 줄이는 물건
+  var SC = { tree1: 1, flowerbed: .9, mailbox: .85, doghouse: .9, bench: .85, swing: .9, pond: .85 };   // 크기를 따로 줄이는 물건
   function slotById(id) { return YARD.filter(function (x) { return x.id === id; })[0]; }
   function box(id) {        // 실제 차지 범위 (빈 자리 안내 타원 최소폭 60 포함)
     var e = EXT[id], s = SC[id] || slotById(id).s;
@@ -196,42 +191,39 @@ var CAT = (function () {
     return { l: l, r: r, w: r - l, up: -e[2] * s + 4, dn: e[3] * s, s: s };
   }
   /* ----- 넓은 마당 (좌우로 밀어서 보는 그림: 가로 1000 × 세로 580) ----- */
-  var WIDE = { W: 980, H: 786, HG: 520, HX: 490, HS: 1.75, FENCE_Y: 776, GS: 1.3, DX: 40 };
+  var WIDE = { W: 400, H: 480, HG: 210, HX: 200, HS: .7, FENCE_Y: 472, GS: 1.1, DX: 0 };
   // 물건 위치 [가운데 x, 발 밑 y]  뒤(y 작음)·중간·앞(y 큼)으로 어긋나게 → 사진처럼 깊이감
   var POS_WIDE = {
-    tree2: [47, 480], tree1: [835, 482],
-    swing: [216, 540], lamp: [641, 535], mailbox: [737, 542],
-    bench: [49, 573], table: [836, 600],
-    doghouse: [351, 630], flowerbed: [569, 688], pond: [724, 688], veg: [63, 695],
-    path: [450, 618]
+    doghouse: [66, 290], tree1: [338, 285],
+    swing: [72, 375], bench: [165, 350], flowerbed: [275, 345], mailbox: [342, 378], pond: [285, 408]
   };
   // 마당을 돌아다니는 강아지들 (꾸밈용·무료) [x, 발 밑 y, 크기, 좌우 뒤집기]
-  var DOGS = [[218, 695, 1.3, 0], [841, 694, 1.3, 1]];
+  var DOGS = [[118, 414, .95, 0]];
   function placeWide() {
     var P = {};
     Object.keys(POS_WIDE).forEach(function (id) { P[id] = { x: POS_WIDE[id][0] + WIDE.DX, y: POS_WIDE[id][1], s: box(id).s }; });
     return P;
   }
-  function fenceSpots() {   // 20칸: 앞 12칸(대문 양옆 6+6) + 왼쪽 4칸 + 오른쪽 4칸 (ㄷ자). 물건에 가려지지 않는 가장자리에 둠
-    var out = [], i, n = 0, ys = [506, 566, 626, 686], ss = [.95, 1.05, 1.15, 1.25];
-    for (i = 0; i < 6; i++) out.push({ n: ++n, x: 50 + i * 68, y: WIDE.FENCE_Y, s: 1.7 });
-    for (i = 0; i < 6; i++) out.push({ n: ++n, x: WIDE.W - 50 - i * 68, y: WIDE.FENCE_Y, s: 1.7 });
-    for (i = 0; i < 4; i++) out.push({ n: ++n, x: 22, y: ys[i], s: ss[i] });
-    for (i = 0; i < 4; i++) out.push({ n: ++n, x: WIDE.W - 22, y: ys[i], s: ss[i] });
+  function fenceSpots() {   // 10칸: 앞 6칸(대문 양옆 3+3) + 양옆 2칸씩 (ㄷ자). 한 화면 안에 다 들어옴
+    var out = [], i, n = 0;
+    for (i = 0; i < 3; i++) out.push({ n: ++n, x: 26 + i * 52, y: WIDE.FENCE_Y, s: 1.3, front: 1 });
+    for (i = 0; i < 3; i++) out.push({ n: ++n, x: WIDE.W - 26 - i * 52, y: WIDE.FENCE_Y, s: 1.3, front: 1 });
+    [[20, 310], [20, 370]].forEach(function (q) { out.push({ n: ++n, x: q[0], y: q[1] + 30, s: .9 }); });
+    [[WIDE.W - 20, 310], [WIDE.W - 20, 370]].forEach(function (q) { out.push({ n: ++n, x: q[0], y: q[1] + 30, s: .9 }); });
     return out;
   }
   // owned: { 슬롯 : 등급 }  opt.view = [x,y,w,h] 를 주면 그 부분만 (홈 화면용, 폭 100%)
   function yardSvg(owned, opt) {
     opt = opt || {};
     var W = WIDE.W, H = WIDE.H, hg = WIDE.HG, POS = placeWide(), v = opt.view || [0, 0, W, H];
-    var s = '<svg viewBox="' + v.join(' ') + '" xmlns="http://www.w3.org/2000/svg" ' + S + ' fill="none" style="display:block;' + (opt.view ? 'width:100%;height:auto' : 'height:clamp(380px,calc(100vh - 340px),560px);width:auto') + '">';
+    var s = '<svg viewBox="' + v.join(' ') + '" xmlns="http://www.w3.org/2000/svg" ' + S + ' fill="none" style="display:block;' + 'width:100%;height:auto' + '">';
     s += R(0, 0, W, H, '#CDE7F5');
-    [[190, 100, 50, 15], [520, 60, 60, 16], [760, 150, 52, 15]].forEach(function (c) { s += '<ellipse cx="' + c[0] + '" cy="' + c[1] + '" rx="' + c[2] + '" ry="' + c[3] + '" fill="#fff"/>'; });
-    s += '<circle cx="890" cy="80" r="26" fill="#FFD84D"/>';
+    [[70, 44, 30, 10], [200, 26, 34, 10], [315, 78, 28, 9]].forEach(function (c) { s += '<ellipse cx="' + c[0] + '" cy="' + c[1] + '" rx="' + c[2] + '" ry="' + c[3] + '" fill="#fff"/>'; });
+    s += '<circle cx="354" cy="34" r="18" fill="#FFD84D"/>';
     s += '<path d="M0 ' + (hg - 30) + 'Q' + (W / 4) + ' ' + (hg - 80) + ' ' + (W / 2) + ' ' + (hg - 40) + 'T' + W + ' ' + (hg - 50) + 'V' + H + 'H0Z" fill="#BCDD8D"/><path d="M0 ' + (hg - 4) + 'H' + W + 'V' + H + 'H0Z" fill="#A9D679"/>';
     function drawF(f) { var nn = f.n < 10 ? '0' + f.n : '' + f.n, tt = owned['fence.' + nn] || 0; return '<g data-slot="fence.' + nn + '" style="cursor:pointer"><rect x="' + (f.x - 20 * f.s - 3) + '" y="' + (f.y - 44 * f.s - 3) + '" width="' + (40 * f.s + 6) + '" height="' + (44 * f.s + 6) + '" fill="#fff" fill-opacity="0" stroke="none"/>' + (tt ? fencePiece(f.x, f.y, f.s, tt) : emptyFence(f.x, f.y, f.s)) + '</g>'; }
     var FS = fenceSpots();
-    FS.filter(function (f) { return f.s < 1.5; }).forEach(function (f) { s += drawF(f); });
+    FS.filter(function (f) { return !f.front; }).forEach(function (f) { s += drawF(f); });
     s += '<g transform="translate(' + WIDE.HX + ',' + hg + ') scale(' + WIDE.HS + ') translate(-200,-240)">' +
       R(130, 112, 140, 122, '#FAF0D2', 2) + P('112,116 200,48 288,116', '#C9684A') + R(236, 56, 22, 36, '#9B6A3F', 2) + R(184, 168, 32, 66, '#9B6A3F', 3) + C(209, 202, 2.4, K) + R(146, 134, 30, 30, '#BFE5F5', 2) + R(224, 134, 30, 30, '#BFE5F5', 2) + R(130, 232, 140, 8, '#D9CDAA', 1) + '</g>';
     var drawn = YARD.filter(function (x) { return x.id !== 'gate'; }).map(function (sl) { return { y: POS[sl.id].y, sl: sl }; });
@@ -246,7 +238,7 @@ var CAT = (function () {
       else s += '<g opacity=".95"><ellipse cx="' + p.x + '" cy="' + (p.y - 6) + '" rx="30" ry="12" fill="#fff" fill-opacity=".45" stroke-dasharray="6 5" stroke-width="2.2"/><text x="' + p.x + '" y="' + (p.y - 2) + '" font-size="11" text-anchor="middle" fill="' + K + '" stroke="none">' + sl.name + '</text></g>';
       s += '</g>';
     });
-    FS.filter(function (f) { return f.s >= 1.5; }).forEach(function (f) { s += drawF(f); });
+    FS.filter(function (f) { return f.front; }).forEach(function (f) { s += drawF(f); });
     var gt = owned['yard.gate'] || 0, gy = WIDE.FENCE_Y;
     s += '<g data-slot="yard.gate" style="cursor:pointer"><rect  x="' + (WIDE.HX - 42) + '" y="' + (gy - 110) + '" width="84" height="114" fill="#fff" fill-opacity="0" stroke="none"/>';
     s += gt ? g(WIDE.HX, gy, WIDE.GS, ART.gate(gt)) : '<g><ellipse cx="' + WIDE.HX + '" cy="' + (gy - 8) + '" rx="30" ry="12" fill="#fff" fill-opacity=".7" stroke-dasharray="6 5" stroke-width="2.2"/><text x="' + WIDE.HX + '" y="' + (gy - 4) + '" font-size="11" text-anchor="middle" fill="' + K + '" stroke="none">대문</text></g>';
@@ -268,6 +260,6 @@ var CAT = (function () {
     var sl = YARD.filter(function (x) { return x.id === p[1]; })[0];
     return '<svg viewBox="-62 -130 124 150" ' + S + ' fill="none" width="96" height="116">' + ART[sl.id](t) + '</svg>';
   }
-  return { PRICES: PRICES, PLACES: PLACES, YARD: YARD, yardSvg: yardSvg, slotInfo: slotInfo, preview: preview, tiers: tiers };
+  return { FENCE_N: FENCE_N, PRICES: PRICES, PLACES: PLACES, YARD: YARD, yardSvg: yardSvg, slotInfo: slotInfo, preview: preview, tiers: tiers };
 })();
 window.WJ_PRICES = CAT.PRICES;

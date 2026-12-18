@@ -480,7 +480,7 @@
         Object.keys(ob).forEach(function (k) { map[k] = ob[k].tier; });
         var hasAny = Object.keys(map).length > 0;
         if (!hasAny) return h('div', { class: 'yard', html: ART.yard(d === n && n > 0 ? '모두 해냈어요!' : '오늘도 화이팅!') });
-        var b = h('div', { class: 'yardbox', html: CAT.yardSvg(map, { view: [210, 110, 560, 670] }) });
+        var b = h('div', { class: 'yardbox', html: CAT.yardSvg(map) });
         applyOff(b, map);
         b.addEventListener('click', function () { S.tab = 'yard'; render(); });
         return b;
@@ -554,7 +554,7 @@
     var els = box.querySelectorAll('[data-slot]');
     for (var i = 0; i < els.length; i++) {
       var sl = els[i].getAttribute('data-slot'), o = offs()[sl];
-      if (o && map[sl] && movable(sl)) els[i].setAttribute('transform', 'translate(' + o[0] + ',' + o[1] + ')');
+      if (o && Math.abs(o[0]) < 160 && Math.abs(o[1]) < 120 && map[sl] && movable(sl)) els[i].setAttribute('transform', 'translate(' + o[0] + ',' + o[1] + ')');
     }
   }
   function enableDrag(box, map) {
@@ -630,9 +630,7 @@
     if (S.place && S.place !== 'yard') return roomView(S.place);
     var map = {}, ob = ownedBySlot();
     Object.keys(ob).forEach(function (k) { map[k] = ob[k].tier; });
-    var box = h('div', { class: 'yardbox wide', html: CAT.yardSvg(map) });
-    box.addEventListener('scroll', function () { S.yardScroll = box.scrollLeft; });
-    setTimeout(function () { box.scrollLeft = S.yardScroll != null ? S.yardScroll : Math.max(0, (box.scrollWidth - box.clientWidth) / 2); }, 0);
+    var box = h('div', { class: 'yardbox', html: CAT.yardSvg(map) });
     wireBox(box, map);
     var yp = placePct(CAT.PLACES[0]);
     return h('div', null,
@@ -640,7 +638,7 @@
       editBar(function (k) { return k.indexOf('yard.') === 0; }),
       h('div', { class: 'card', style: 'padding:8px 12px' }, pctBar('우리 마당 설치율', yp)),
       box,
-      h('p', { class: 'small', style: 'text-align:center' }, '← 좌우로 밀어서 마당을 둘러보세요 →  점선 자리나 물건을 누르면 사고 팔 수 있어요.'));
+      h('p', { class: 'small', style: 'text-align:center' }, '점선 자리나 물건을 누르면 사고 팔 수 있어요.'));
   }
   function shopView() {
     var ob = ownedBySlot(), idx = priceIdx(), rows = [], pid = S.place || 'yard', pl = placeById(pid);
@@ -654,8 +652,8 @@
     var title, note = '';
     if (pid === 'yard') {
       CAT.YARD.forEach(function (sl) { rows.push(row('yard.' + sl.id, sl.name, sl.t)); });
-      var fo = 0; for (var i = 1; i <= 20; i++) if (ob['fence.' + (i < 10 ? '0' + i : i)]) fo++;
-      title = '마당 상점'; note = '울타리 ' + fo + '/20칸 · 울타리는 꾸미기 탭의 마당에서 칸을 눌러 사요.';
+      var fo = 0; for (var i = 1; i <= CAT.FENCE_N; i++) if (ob['fence.' + (i < 10 ? '0' + i : i)]) fo++;
+      title = '마당 상점'; note = '울타리 ' + fo + '/' + CAT.FENCE_N + '칸 · 울타리는 꾸미기 탭의 마당에서 칸을 눌러 사요.';
     } else {
       CAT.roomSlots(pid).forEach(function (r) { rows.push(row(r.slot, r.name, r.tiers)); });
       title = CAT.ROOMS[pid].name + ' 상점'; note = '물건을 누르면 등급을 고르고 사고 팔 수 있어요.';
