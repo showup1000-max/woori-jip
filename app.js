@@ -549,7 +549,7 @@
     LS.set('wj_off', JSON.stringify(OFFL));
     if (ks.length && (SOLO || DEMO_MODE || (S.state && S.state.positions))) enqueue(function () { return api('resetPos', { userId: S.cfg.user, slots: ks }); }).catch(function () {});
   }
-  function movable(slot) { return !/^(fence\.|walls\.)/.test(slot) && slot !== 'yard.gate'; }
+  function movable(slot) { return !/^(fence\.|walls\.)/.test(slot) && slot !== 'yard.gate' && slot !== 'yard.path'; }
   function applyOff(box, map) {
     var els = box.querySelectorAll('[data-slot]');
     for (var i = 0; i < els.length; i++) {

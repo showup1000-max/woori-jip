@@ -51,12 +51,11 @@ var CAT = (function () {
       if (t === 3) s += flower(-12, -2, '#F59BB5', 4) + flower(12, -2, '#fff', 4);
       return s;
     },
-    path: function (t) {
-      var pts = [[0, -8], [-14, -38], [10, -68], [-12, -98], [8, -128], [-8, -156]], s = '';
-      var n = t === 1 ? 4 : 6;
-      for (var i = 0; i < n; i++) {
-        var p = pts[i];
-        s += t === 3 ? R(p[0] - 17, p[1] - 11, 34, 20, i % 2 ? '#D98A5B' : '#E6A173', 4) : E(p[0], p[1], t === 2 ? 17 : 14, 8, t === 2 ? '#CFCABD' : '#BDB8AA');
+    path: function (t) {   // 문 앞에서 대문까지 이어지는 징검돌길 (발 밑 = 대문 쪽 끝)
+      var n = t === 1 ? 6 : 9, s = '', i;
+      for (i = 0; i < n; i++) {
+        var y = -10 - i * (222 / (n - 1)), x = (i % 2 ? 9 : -9) * (1 - i / (n * 1.6));
+        s += t === 3 ? R(x - 17, y - 8, 34, 17, i % 2 ? '#D98A5B' : '#E6A173', 4) : E(x, y, t === 2 ? 17 : 14, 8, t === 2 ? '#CFCABD' : '#BDB8AA');
       }
       return s;
     },
@@ -127,6 +126,19 @@ var CAT = (function () {
       function one(x, h, c, f) { return P((x - 9) + ',' + (-16) + ' ' + (x + 9) + ',-16 ' + (x + 6) + ',0 ' + (x - 6) + ',0', c) + '<path d="M' + x + ' -16V' + (-16 - h) + '" stroke="#4E9A4F" stroke-width="3" fill="none"/>' + flower(x, -16 - h, f, t === 3 ? 7 : 5); }
       return t === 1 ? one(0, 14, '#C9684A', '#F59BB5') : one(-22, 14, '#C9684A', '#F59BB5') + one(0, 20, '#4C8CC9', '#FFD84D') + one(22, 14, '#E4577A', '#fff');
     },
+    bush: function (t) {
+      var g = t === 1 ? '#7DBB65' : '#5FA85A', o = C(-13, -11, 12, g) + C(13, -11, 12, g) + C(0, -18, 16, g);
+      if (t === 2) o += flower(-12, -14, '#F59BB5', 3.6) + flower(8, -24, '#fff', 3.6) + flower(14, -8, '#F59BB5', 3.2);
+      if (t === 3) o += C(-12, -14, 3.4, '#E8564F') + C(6, -24, 3.4, '#E8564F') + C(14, -8, 3.4, '#E8564F') + C(-2, -10, 3, '#E8564F');
+      return o;
+    },
+    patch: function (t, pal) {   // 앞쪽 꽃무리 (발 밑 가운데 0,0)
+      var spots = [[-18, -12, 10], [0, -18, 14], [18, -10, 9], [-9, -6, 8], [10, -4, 8], [-26, -4, 7], [26, -3, 7]], n = t === 1 ? 3 : t === 2 ? 5 : 7, o = '', i;
+      o += E(0, 0, 36, 7, t === 3 ? '#8FCB72' : '#9BCD7B');
+      for (i = 0; i < n; i++) { var q = spots[i]; o += '<path d="M' + q[0] + ' 0V' + q[1] + '" stroke="#4E9A4F" stroke-width="2.4" fill="none"/>' + flower(q[0], q[1] - 2, pal[i % pal.length], 4.6); }
+      if (t === 3) o += P('30,-26 38,-30 36,-22', '#FFD84D') + P('30,-26 24,-32 25,-23', '#F59BB5');
+      return o;
+    },
     gate: function (t) {
       var w = t === 1 ? '#C98B4F' : '#fff';
       var s = R(-34, -50, 8, 50, w, 2) + R(26, -50, 8, 50, w, 2);
@@ -136,16 +148,24 @@ var CAT = (function () {
     }
   };
 
+  ART.flowersL = function (t) { return ART.patch(t, ['#F59BB5', '#fff', '#FF9F43', '#F59BB5']); };
+  ART.flowersR = function (t) { return ART.patch(t, ['#B39DDB', '#FFD84D', '#7FB3E0', '#fff']); };
+
   /* ----- 마당 자리: x,y = 그림 위치(발 밑), w,h = 누르는 영역 크기, s = 크기 ----- */
-  var YARD = [
-    { id: 'tree1', name: '큰나무', top: 90, x: 340, y: 262, w: 90, h: 120, s: 1, t: ['작은 나무', '푸른 나무', '열매 나무'] },
-    { id: 'flowerbed', name: '꽃밭', top: 60, x: 292, y: 312, w: 96, h: 50, s: 1, t: ['작은 꽃밭', '알록달록 꽃밭', '나무틀 꽃밭'] },
-    { id: 'mailbox', name: '우체통', top: 40, x: 366, y: 340, w: 44, h: 70, s: .9, t: ['나무 우체통', '빨간 우체통', '파란 꽃 우체통'] },
-    { id: 'doghouse', name: '강아지집', top: 90, x: 52, y: 352, w: 80, h: 76, s: 1, t: ['작은 집', '파란 지붕 집', '큰 하트 집'] },
-    { id: 'bench', name: '벤치', top: 70, x: 124, y: 408, w: 70, h: 56, s: 1, t: ['나무 벤치', '등받이 벤치', '쿠션 벤치'] },
-    { id: 'swing', name: '그네', top: 120, x: 60, y: 466, w: 84, h: 96, s: 1, t: ['나무 그네', '파란 그네', '쌍둥이 그네'] },
-    { id: 'pond', name: '연못', top: 150, x: 150, y: 470, w: 100, h: 50, s: 1, t: ['작은 웅덩이', '수련 연못', '분수 연못'] },
-    { id: 'gate', name: '대문', top: 70, x: 200, y: 556, w: 78, h: 80, s: 1, t: ['나무 대문', '흰 아치 대문', '장미 아치 대문'] }
+  var YARD = [   // top = 최고 등급 가격. 마당은 빨리 채워지게(처음 몇 주 안에) 싸게 잡음
+    { id: 'tree1', name: '큰나무', top: 24, s: 1, t: ['작은 나무', '푸른 나무', '열매 나무'] },
+    { id: 'flowerbed', name: '꽃밭', top: 14, s: 1, t: ['작은 꽃밭', '알록달록 꽃밭', '나무틀 꽃밭'] },
+    { id: 'mailbox', name: '우체통', top: 8, s: .9, t: ['나무 우체통', '빨간 우체통', '파란 꽃 우체통'] },
+    { id: 'doghouse', name: '강아지집', top: 16, s: 1, t: ['작은 집', '파란 지붕 집', '큰 하트 집'] },
+    { id: 'bench', name: '벤치', top: 12, s: 1, t: ['나무 벤치', '등받이 벤치', '쿠션 벤치'] },
+    { id: 'swing', name: '그네', top: 20, s: 1, t: ['나무 그네', '파란 그네', '쌍둥이 그네'] },
+    { id: 'pond', name: '연못', top: 24, s: 1, t: ['작은 웅덩이', '수련 연못', '분수 연못'] },
+    { id: 'path', name: '징검돌길', top: 10, s: 1, t: ['돌길', '둥근 돌길', '벽돌길'] },
+    { id: 'sunflower', name: '해바라기', top: 6, s: 1, t: ['해바라기 한 송이', '해바라기 두 송이', '해바라기 세 송이'] },
+    { id: 'bush', name: '덤불', top: 6, s: 1, t: ['작은 덤불', '꽃 덤불', '열매 덤불'] },
+    { id: 'flowersL', name: '왼쪽 꽃무리', top: 8, s: 1, t: ['들꽃', '꽃무리', '꽃 정원'] },
+    { id: 'flowersR', name: '오른쪽 꽃무리', top: 8, s: 1, t: ['들꽃', '꽃무리', '꽃과 나비'] },
+    { id: 'gate', name: '대문', top: 12, s: 1, t: ['나무 대문', '흰 아치 대문', '장미 아치 대문'] }
   ];
   var FENCE_T = ['나무 말뚝', '흰 울타리', '꽃 울타리'];
   var FENCE_N = 10;
@@ -157,13 +177,13 @@ var CAT = (function () {
     for (var i = 0; i < 3; i++) PRICES.push({ code: 'yard.' + sl.id + '.' + (i + 1), category: '마당', name: sl.name + ' · ' + sl.t[i], base: p[i] });
   });
   for (var n = 1; n <= FENCE_N; n++) {
-    var nn = (n < 10 ? '0' : '') + n, fp = [2, 5, 10];
+    var nn = (n < 10 ? '0' : '') + n, fp = [1, 2, 4];
     for (var i = 0; i < 3; i++) PRICES.push({ code: 'fence.' + nn + '.' + (i + 1), category: '울타리', name: '울타리 ' + n + '번 · ' + FENCE_T[i], base: fp[i] });
   }
 
   /* ----- 구역 ----- (ready=false: 아직 못 만든 구역, budget = 최고가 합계 예산) */
   var PLACES = [
-    { id: 'yard', name: '마당', cats: ['마당', '울타리'], budget: 790, ready: true },
+    { id: 'yard', name: '마당', cats: ['마당', '울타리'], budget: 208, ready: true },
     { id: 'living', name: '거실', budget: 620 }, { id: 'kitchen', name: '부엌', budget: 535 }, { id: 'room', name: '방', budget: 510 },
     { id: 'bath', name: '욕실', budget: 325 }, { id: 'study', name: '서재', budget: 275 }, { id: 'entrance', name: '현관', budget: 120 },
     { id: 'veranda', name: '베란다', budget: 180 }, { id: 'attic', name: '다락방', budget: 180 }, { id: 'rooftop', name: '옥상정원', budget: 155 },
@@ -182,8 +202,8 @@ var CAT = (function () {
   function fencePiece(x, y, s, t) { return g(x, y, s, panelBody(t)); }
   /* ----- 마당 배치 (겹치지 않게 자동으로 자리 잡기) -----
      EXT = 각 물건 그림이 차지하는 최대 범위 [왼쪽, 오른쪽, 위, 아래] (크기 1배 기준) */
-  var EXT = { tree1: [-40, 40, -90, 0], tree2: [-23, 23, -55, 0], sunflower: [-35, 35, -73, 0], flowerbed: [-42, 42, -34, 6], mailbox: [-18, 27, -62, 5], doghouse: [-36, 52, -84, 0], path: [-31, 27, -167, 1], bench: [-30, 43, -40, 0], lamp: [-27, 27, -94, 0], table: [-44, 44, -85, 0], swing: [-34, 34, -78, 0], pond: [-44, 44, -51, 8], veg: [-42, 60, -74, 0], bbq: [-40, 40, -88, 0], shed: [-62, 72, -82, 3], greenhouse: [-54, 54, -70, 3], birdbath: [-24, 24, -42, 3], pot: [-33, 34, -48, 0], gate: [-34, 35, -81, 0] };
-  var SC = { tree1: 1, flowerbed: .9, mailbox: .85, doghouse: .9, bench: .85, swing: .9, pond: .85 };   // 크기를 따로 줄이는 물건
+  var EXT = { tree1: [-40, 40, -90, 0], tree2: [-23, 23, -55, 0], sunflower: [-35, 35, -73, 0], flowerbed: [-42, 42, -34, 6], mailbox: [-18, 27, -62, 5], doghouse: [-36, 52, -84, 0], path: [-30, 30, -234, 2], bench: [-30, 43, -40, 0], lamp: [-27, 27, -94, 0], table: [-44, 44, -85, 0], swing: [-34, 34, -78, 0], pond: [-44, 44, -51, 8], veg: [-42, 60, -74, 0], bbq: [-40, 40, -88, 0], shed: [-62, 72, -82, 3], greenhouse: [-54, 54, -70, 3], birdbath: [-24, 24, -42, 3], pot: [-33, 34, -48, 0], gate: [-34, 35, -81, 0], bush: [-34, 34, -36, 0], flowersL: [-38, 38, -34, 6], flowersR: [-38, 38, -34, 6] };
+  var SC = { tree1: 1, flowerbed: .9, mailbox: .85, doghouse: .9, bench: .85, swing: .9, pond: .85, sunflower: .8, bush: .9, flowersL: .8, flowersR: .8, path: 1 };   // 크기를 따로 줄이는 물건
   function slotById(id) { return YARD.filter(function (x) { return x.id === id; })[0]; }
   function box(id) {        // 실제 차지 범위 (빈 자리 안내 타원 최소폭 60 포함)
     var e = EXT[id], s = SC[id] || slotById(id).s;
@@ -191,14 +211,14 @@ var CAT = (function () {
     return { l: l, r: r, w: r - l, up: -e[2] * s + 4, dn: e[3] * s, s: s };
   }
   /* ----- 넓은 마당 (좌우로 밀어서 보는 그림: 가로 1000 × 세로 580) ----- */
-  var WIDE = { W: 400, H: 480, HG: 210, HX: 200, HS: .7, FENCE_Y: 472, GS: 1.1, DX: 0 };
+  var WIDE = { W: 400, H: 500, HG: 200, HX: 200, HS: .55, FENCE_Y: 492, GS: 1.1, DX: 0 };
   // 물건 위치 [가운데 x, 발 밑 y]  뒤(y 작음)·중간·앞(y 큼)으로 어긋나게 → 사진처럼 깊이감
   var POS_WIDE = {
-    doghouse: [66, 290], tree1: [338, 285],
-    swing: [72, 375], bench: [165, 350], flowerbed: [275, 345], mailbox: [342, 378], pond: [285, 408]
+    sunflower: [98, 232], bush: [264, 226], doghouse: [62, 285], tree1: [342, 270], bench: [125, 338], flowerbed: [292, 322],
+    swing: [68, 392], mailbox: [350, 368], flowersL: [118, 430], pond: [285, 418], flowersR: [358, 428], path: [200, 440]
   };
   // 마당을 돌아다니는 강아지들 (꾸밈용·무료) [x, 발 밑 y, 크기, 좌우 뒤집기]
-  var DOGS = [[118, 414, .95, 0]];
+  var DOGS = [[152, 398, .8, 0]];
   function placeWide() {
     var P = {};
     Object.keys(POS_WIDE).forEach(function (id) { P[id] = { x: POS_WIDE[id][0] + WIDE.DX, y: POS_WIDE[id][1], s: box(id).s }; });
@@ -208,8 +228,8 @@ var CAT = (function () {
     var out = [], i, n = 0;
     for (i = 0; i < 3; i++) out.push({ n: ++n, x: 26 + i * 52, y: WIDE.FENCE_Y, s: 1.3, front: 1 });
     for (i = 0; i < 3; i++) out.push({ n: ++n, x: WIDE.W - 26 - i * 52, y: WIDE.FENCE_Y, s: 1.3, front: 1 });
-    [[20, 310], [20, 370]].forEach(function (q) { out.push({ n: ++n, x: q[0], y: q[1] + 30, s: .9 }); });
-    [[WIDE.W - 20, 310], [WIDE.W - 20, 370]].forEach(function (q) { out.push({ n: ++n, x: q[0], y: q[1] + 30, s: .9 }); });
+    [[20, 330], [20, 390]].forEach(function (q) { out.push({ n: ++n, x: q[0], y: q[1] + 30, s: .9 }); });
+    [[WIDE.W - 20, 330], [WIDE.W - 20, 390]].forEach(function (q) { out.push({ n: ++n, x: q[0], y: q[1] + 30, s: .9 }); });
     return out;
   }
   // owned: { 슬롯 : 등급 }  opt.view = [x,y,w,h] 를 주면 그 부분만 (홈 화면용, 폭 100%)
@@ -226,7 +246,7 @@ var CAT = (function () {
     FS.filter(function (f) { return !f.front; }).forEach(function (f) { s += drawF(f); });
     s += '<g transform="translate(' + WIDE.HX + ',' + hg + ') scale(' + WIDE.HS + ') translate(-200,-240)">' +
       R(130, 112, 140, 122, '#FAF0D2', 2) + P('112,116 200,48 288,116', '#C9684A') + R(236, 56, 22, 36, '#9B6A3F', 2) + R(184, 168, 32, 66, '#9B6A3F', 3) + C(209, 202, 2.4, K) + R(146, 134, 30, 30, '#BFE5F5', 2) + R(224, 134, 30, 30, '#BFE5F5', 2) + R(130, 232, 140, 8, '#D9CDAA', 1) + '</g>';
-    var drawn = YARD.filter(function (x) { return x.id !== 'gate'; }).map(function (sl) { return { y: POS[sl.id].y, sl: sl }; });
+    var drawn = YARD.filter(function (x) { return x.id !== 'gate'; }).map(function (sl) { return { y: sl.id === 'path' ? -1 : POS[sl.id].y, sl: sl }; });
     DOGS.forEach(function (d) { drawn.push({ y: d[1], dog: d }); });
     drawn.sort(function (a, b) { return a.y - b.y; }).forEach(function (it) {
       if (it.dog) { var d = it.dog; s += '<g data-decor="dog" style="pointer-events:none"' + (d[3] ? ' transform="translate(' + (d[0] + WIDE.DX) + ',0) scale(-1,1) translate(' + (-(d[0] + WIDE.DX)) + ',0)"' : '') + '>' + window.ART.pet('dog', d[0] + WIDE.DX, d[1], d[2]) + '</g>'; return; }
@@ -258,6 +278,7 @@ var CAT = (function () {
     var p = slot.split('.'), body, sc = 1;
     if (p[0] === 'fence') return '<svg viewBox="-26 -52 52 60" ' + S + ' fill="none" width="84" height="84">' + panelBody(t) + '</svg>';
     var sl = YARD.filter(function (x) { return x.id === p[1]; })[0];
+    if (sl.id === 'path') return '<svg viewBox="-40 -245 80 260" ' + S + ' fill="none" width="48" height="116">' + ART.path(t) + '</svg>';
     return '<svg viewBox="-62 -130 124 150" ' + S + ' fill="none" width="96" height="116">' + ART[sl.id](t) + '</svg>';
   }
   return { FENCE_N: FENCE_N, PRICES: PRICES, PLACES: PLACES, YARD: YARD, yardSvg: yardSvg, slotInfo: slotInfo, preview: preview, tiers: tiers };
