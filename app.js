@@ -49,6 +49,9 @@
   // 사용 방식: 'solo'(혼자하기, 이 폰 안에만 저장) / 'together'(친구랑 함께, 구글 시트). 처음 쓰는 사람은 고르게 합니다.
   var MODE = DEMO_MODE ? 'demo' : (LS.get('wj_mode') || (LS.get('wj_token') ? 'together' : ''));
   var SOLO = MODE === 'solo';
+  // 할 일 개수 제한: 혼자하기 5~10개, 함께하기 두 사람 합쳐서 10~20개
+  function lim() { return SOLO ? { min: 5, max: 10 } : { min: 10, max: 20 }; }
+  var TOGETHER_NOTE = '함께하기 안내\n\n• 가격은 두 사람 할 일 개수(합계)에 따라 달라지고, 개수가 늘면 올라가요. 한번 오른 가격은 내려가지 않아요.\n• 함께하기의 골드와 집은 혼자하기 기록과 따로예요. (혼자하기 기록은 이 폰에 그대로 남아요)';
 
   var S = {
     cfg: { url: LS.get('wj_url') || DEFAULT_URL, token: LS.get('wj_token') || '', user: LS.get('wj_user') || '' },
@@ -189,6 +192,10 @@
     return IDB.get('wj_solo').then(function (v) { if (v) { try { window.localStorage.setItem('wj_solo', v); } catch (e) {} } }).catch(function () {});
   }
   function pickMode(m) {
+    if (m === 'together' && !DEMO_MODE) {
+      var hadSolo = false; try { hadSolo = !!window.localStorage.getItem('wj_solo'); } catch (e) {}
+      if (hadSolo && !window.confirm(TOGETHER_NOTE + '\n\n함께하기로 바꿀까요?')) return;
+    }
     MODE = m; SOLO = m === 'solo'; LS.set('wj_mode', m); S.state = null; S.loginDay = '';
     if (!SOLO) S.cfg.user = LS.get('wj_user') || '';
     start();
@@ -283,6 +290,7 @@
     return h('div', { class: 'scr' },
       h('div', { class: 'card', style: 'margin-top:12px' },
         h('h2', null, '설정'),
+        (S.state && S.state.config) ? h('p', { class: 'small' }, '지금 가격 배율 ×' + Number(S.state.config.multiplier).toFixed(2) + ' (할 일 개수에 따라 올라가고, 내려가지는 않아요)') : null,
         h('p', null, '지금 프로필: ', u ? u.name : '(없음)', DEMO_MODE ? '' : (SOLO ? ' · 혼자하기' : ' · 친구랑 함께')),
         soundBtn('효과음', 'sfx'), soundBtn('배경음악', 'bgm'),
         SOLO ? h('div', { class: 'fld' }, h('button', { class: 'wood wide', onclick: function () {
@@ -390,6 +398,8 @@
     var wrap = h('div', null);
     if (!me) return wrap;
     wrap.appendChild(dateBar());
+    var L = lim(), tot = allItems().length;
+    wrap.appendChild(h('p', { class: 'small', style: 'text-align:center;margin:2px 0 6px' }, '할 일 ' + (SOLO ? '' : '두 사람 합쳐서 ') + tot + '개 (최소 ' + L.min + ' · 최대 ' + L.max + ')'));
     wrap.appendChild(panel(me, true));
     (S.state.users || []).forEach(function (u) { if (u.id !== me.id) wrap.appendChild(panel(u, false)); });
     return wrap;
@@ -418,6 +428,7 @@
     return h('div', { class: 'rw' }, cb, h('span', { class: 'tx' + (it.checked ? ' dn' : '') }, it.text));
   }
   function addRow() {
+    if (allItems().length >= lim().max) return h('div', { class: 'ad' }, h('span', { class: 'small' }, '할 일이 가득 찼어요 (최대 ' + lim().max + '개)'));
     if (!S.adding) return h('div', { class: 'ad' }, h('button', { class: 'addb', onclick: function () { S.adding = true; S.editing = false; render(); } }, '+ 할 일 추가'));
     var inp = h('input', { id: 'ni', placeholder: '새 할 일', maxlength: '30', onkeydown: function (e) { if (e.key === 'Enter') doAdd(inp.value); } });
     return h('div', { class: 'ad' }, inp,
@@ -430,6 +441,7 @@
     var owner = userById(it.userId);
     if (it.userId !== S.cfg.user) { toast((owner ? owner.name : '상대') + '님의 목록은 볼 수만 있어요.'); return; }
     var want = !it.checked;
+    if (!want && ((S.state && S.state.points) || 0) < 1) { toast('이미 골드를 써서 체크를 되돌릴 수 없어요. 산 물건을 팔면 되돌릴 수 있어요.'); return; }
     it.checked = want;
     S.state.points += want ? 1 : -1;
     S.pending++;
@@ -467,6 +479,7 @@
     mutate('renameItem', { itemId: it.id, text: text }, '바꿨어요.');
   }
   function remove(it) {
+    if (allItems().length <= lim().min) { toast('할 일은 ' + (SOLO ? '' : '두 사람 합쳐서 ') + '최소 ' + lim().min + '개가 있어야 해요.'); return; }
     if (!window.confirm('"' + it.text + '" 항목을 지울까요?')) return;
     mutate('deleteItem', { itemId: it.id }, '지웠어요.');
   }
@@ -717,6 +730,7 @@
 
   /* ---------- 시작 ---------- */
   render();
+  if (JOINED) setTimeout(function () { window.alert(TOGETHER_NOTE); }, 400);
   if (!DEMO_MODE) {
     if (MODE) IDB.set('wj_mode', MODE).catch(function () {});
     // 브라우저가 저장 내용을 함부로 지우지 못하게 요청
