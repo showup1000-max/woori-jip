@@ -490,7 +490,7 @@
     if (t === 2) return A2.pet('cat', x, y, 1.2);
     return A2.pet('dog', x - 36, y, 1.05) + A2.pet('cat', x + 36, y, 1.05);
   }
-  var PETPOS = { living: [110, 508], kitchen: [150, 508], room: [330, 508], bath: [150, 508], study: [320, 500], entrance: [330, 500], veranda: [330, 505], attic: [85, 508], rooftop: [200, 508] };
+  var PETPOS = { living: [110, 508], kitchen: [150, 508], room: [330, 508], bath: [150, 508], study: [320, 500], entrance: [345, 506], veranda: [330, 505], attic: [85, 508], rooftop: [200, 508] };
 
   function roomSvg(rid, owned, opt) {
     opt = opt || {};
