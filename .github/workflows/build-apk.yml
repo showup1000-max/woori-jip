@@ -36,6 +36,7 @@ jobs:
       - name: 아이콘·시작 화면 이미지 바꾸기
         working-directory: android-app
         run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick
           RES=android/app/src/main/res
           rm -rf $RES/mipmap-anydpi-v26
           for pair in mdpi:48 hdpi:72 xhdpi:96 xxhdpi:144 xxxhdpi:192; do
