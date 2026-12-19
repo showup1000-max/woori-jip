@@ -1,0 +1,11 @@
+{
+  "appId": "com.showup.woorijip",
+  "appName": "우리집꾸미기",
+  "webDir": "www",
+  "backgroundColor": "#FFE8C8",
+  "server": {
+    "url": "https://showup1000-max.github.io/woori-jip/",
+    "cleartext": false,
+    "androidScheme": "https"
+  }
+}
