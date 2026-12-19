@@ -254,13 +254,14 @@
         msg.textContent = e.code === 'BAD_TOKEN' ? '인증 번호가 맞지 않아요.' : (e.message || '연결하지 못했어요.');
       });
     } }, '연결 확인');
+    var back = h('button', { class: 'wood wide', style: 'margin-top:10px', onclick: function () { MODE = ''; SOLO = false; LS.del('wj_mode'); S.setupMsg = ''; go('mode'); } }, '← 뒤로 (처음 화면으로)');
     return h('div', { class: 'scr' },
       h('div', { class: 'card' },
         h('h2', null, '처음 한 번만 연결해요'),
         h('p', { class: 'small' }, '구글 시트와 이어 주는 서버 주소와 인증 번호를 붙여 넣어 주세요. 이 폰에만 저장돼요. 친구가 보낸 초대 링크가 있으면 아래 "웹 앱 주소" 칸에 링크를 그대로 붙여 넣고 연결 확인을 누르세요.'),
         h('div', { class: 'fld' }, h('label', null, '웹 앱 주소'), url),
         h('div', { class: 'fld' }, h('label', null, '앱 인증 번호'), tok),
-        msg, btn));
+        msg, btn, back));
   }
 
   /* ---------- 프로필 고르기 ---------- */
@@ -274,7 +275,8 @@
           return h('button', { class: 'pf', onclick: function () {
             S.cfg.user = u.id; LS.set('wj_user', u.id); S.tab = 'check'; claimLogin(S.state).then(function () { go('main'); });
           } }, h('span', { html: ART.avatar(u.pet) }), u.name);
-        }))));
+        })),
+        DEMO_MODE ? null : h('button', { class: 'wood wide', style: 'margin-top:14px', onclick: function () { MODE = ''; SOLO = false; LS.del('wj_mode'); go('mode'); } }, '← 뒤로 (처음 화면으로)')));
   }
 
 

@@ -203,7 +203,7 @@ var CAT = (function () {
   /* ----- 마당 배치 (겹치지 않게 자동으로 자리 잡기) -----
      EXT = 각 물건 그림이 차지하는 최대 범위 [왼쪽, 오른쪽, 위, 아래] (크기 1배 기준) */
   var EXT = { tree1: [-40, 40, -90, 0], tree2: [-23, 23, -55, 0], sunflower: [-35, 35, -73, 0], flowerbed: [-42, 42, -34, 6], mailbox: [-18, 27, -62, 5], doghouse: [-36, 52, -84, 0], path: [-30, 30, -234, 2], bench: [-30, 43, -40, 0], lamp: [-27, 27, -94, 0], table: [-44, 44, -85, 0], swing: [-34, 34, -78, 0], pond: [-44, 44, -51, 8], veg: [-42, 60, -74, 0], bbq: [-40, 40, -88, 0], shed: [-62, 72, -82, 3], greenhouse: [-54, 54, -70, 3], birdbath: [-24, 24, -42, 3], pot: [-33, 34, -48, 0], gate: [-34, 35, -81, 0], bush: [-34, 34, -36, 0], flowersL: [-38, 38, -34, 6], flowersR: [-38, 38, -34, 6] };
-  var SC = { tree1: 1, flowerbed: .9, mailbox: .85, doghouse: .9, bench: .85, swing: .9, pond: .85, sunflower: .8, bush: .9, flowersL: .8, flowersR: .8, path: 1 };   // 크기를 따로 줄이는 물건
+  var SC = { tree1: 1.2, flowerbed: 1.08, mailbox: 1, doghouse: 1.08, bench: 1.02, swing: 1.08, pond: 1, sunflower: .95, bush: 1.08, flowersL: .95, flowersR: .95, path: 1 };   // 크기를 따로 줄이는 물건
   function slotById(id) { return YARD.filter(function (x) { return x.id === id; })[0]; }
   function box(id) {        // 실제 차지 범위 (빈 자리 안내 타원 최소폭 60 포함)
     var e = EXT[id], s = SC[id] || slotById(id).s;
@@ -211,14 +211,14 @@ var CAT = (function () {
     return { l: l, r: r, w: r - l, up: -e[2] * s + 4, dn: e[3] * s, s: s };
   }
   /* ----- 넓은 마당 (좌우로 밀어서 보는 그림: 가로 1000 × 세로 580) ----- */
-  var WIDE = { W: 400, H: 500, HG: 200, HX: 200, HS: .55, FENCE_Y: 492, GS: 1.1, DX: 0 };
+  var WIDE = { W: 400, H: 500, HG: 205, HX: 200, HS: .72, FENCE_Y: 492, GS: 1.1, DX: 0 };
   // 물건 위치 [가운데 x, 발 밑 y]  뒤(y 작음)·중간·앞(y 큼)으로 어긋나게 → 사진처럼 깊이감
   var POS_WIDE = {
-    sunflower: [98, 232], bush: [264, 226], doghouse: [62, 285], tree1: [342, 270], bench: [125, 338], flowerbed: [292, 322],
-    swing: [68, 392], mailbox: [350, 368], flowersL: [118, 430], pond: [285, 418], flowersR: [358, 428], path: [200, 440]
+    sunflower: [138, 236], bush: [266, 230], doghouse: [52, 290], tree1: [348, 266], bench: [52, 348], flowerbed: [290, 326],
+    swing: [128, 405], mailbox: [362, 372], flowersL: [60, 440], pond: [284, 424], flowersR: [362, 440], path: [200, 440]
   };
   // 마당을 돌아다니는 강아지들 (꾸밈용·무료) [x, 발 밑 y, 크기, 좌우 뒤집기]
-  var DOGS = [[152, 398, .8, 0]];
+  var DOGS = [[142, 452, .95, 0]];
   function placeWide() {
     var P = {};
     Object.keys(POS_WIDE).forEach(function (id) { P[id] = { x: POS_WIDE[id][0] + WIDE.DX, y: POS_WIDE[id][1], s: box(id).s }; });
@@ -235,11 +235,11 @@ var CAT = (function () {
   // owned: { 슬롯 : 등급 }  opt.view = [x,y,w,h] 를 주면 그 부분만 (홈 화면용, 폭 100%)
   function yardSvg(owned, opt) {
     opt = opt || {};
-    var W = WIDE.W, H = WIDE.H, hg = WIDE.HG, POS = placeWide(), v = opt.view || [0, 0, W, H];
+    var W = WIDE.W, H = WIDE.H, hg = WIDE.HG, POS = placeWide(), v = opt.view || [0, 40, W, H - 40];
     var s = '<svg viewBox="' + v.join(' ') + '" xmlns="http://www.w3.org/2000/svg" ' + S + ' fill="none" style="display:block;' + 'width:100%;height:auto' + '">';
     s += R(0, 0, W, H, '#CDE7F5');
-    [[70, 44, 30, 10], [200, 26, 34, 10], [315, 78, 28, 9]].forEach(function (c) { s += '<ellipse cx="' + c[0] + '" cy="' + c[1] + '" rx="' + c[2] + '" ry="' + c[3] + '" fill="#fff"/>'; });
-    s += '<circle cx="354" cy="34" r="18" fill="#FFD84D"/>';
+    [[62, 84, 30, 10], [110, 118, 22, 7], [330, 118, 28, 9]].forEach(function (c) { s += '<ellipse cx="' + c[0] + '" cy="' + c[1] + '" rx="' + c[2] + '" ry="' + c[3] + '" fill="#fff"/>'; });
+    s += '<circle cx="350" cy="76" r="17" fill="#FFD84D"/>';
     s += '<path d="M0 ' + (hg - 30) + 'Q' + (W / 4) + ' ' + (hg - 80) + ' ' + (W / 2) + ' ' + (hg - 40) + 'T' + W + ' ' + (hg - 50) + 'V' + H + 'H0Z" fill="#BCDD8D"/><path d="M0 ' + (hg - 4) + 'H' + W + 'V' + H + 'H0Z" fill="#A9D679"/>';
     function drawF(f) { var nn = f.n < 10 ? '0' + f.n : '' + f.n, tt = owned['fence.' + nn] || 0; return '<g data-slot="fence.' + nn + '" style="cursor:pointer"><rect x="' + (f.x - 20 * f.s - 3) + '" y="' + (f.y - 44 * f.s - 3) + '" width="' + (40 * f.s + 6) + '" height="' + (44 * f.s + 6) + '" fill="#fff" fill-opacity="0" stroke="none"/>' + (tt ? fencePiece(f.x, f.y, f.s, tt) : emptyFence(f.x, f.y, f.s)) + '</g>'; }
     var FS = fenceSpots();
