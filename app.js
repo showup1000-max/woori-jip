@@ -572,47 +572,74 @@
     var els = box.querySelectorAll('[data-slot]');
     for (var i = 0; i < els.length; i++) {
       var sl = els[i].getAttribute('data-slot'), o = offs()[sl];
-      if (o && Math.abs(o[0]) < 160 && Math.abs(o[1]) < 120 && map[sl] && movable(sl)) els[i].setAttribute('transform', 'translate(' + o[0] + ',' + o[1] + ')');
+      if (o && Math.abs(o[0]) < 700 && Math.abs(o[1]) < 700 && map[sl] && movable(sl)) els[i].setAttribute('transform', 'translate(' + o[0] + ',' + o[1] + ')');
     }
   }
   function enableDrag(box, map) {
     var svg = box.querySelector('svg'), els = box.querySelectorAll('[data-slot]');
+    box.style.touchAction = 'none'; svg.style.touchAction = 'none';   // 옮기는 동안 화면이 같이 밀리지 않게
+    function mark(slot) {
+      for (var i = 0; i < els.length; i++) {
+        var sl = els[i].getAttribute('data-slot');
+        els[i].style.outline = '';
+        els[i].style.filter = (slot && sl === slot) ? 'drop-shadow(0 0 3px #E85D75) drop-shadow(0 0 6px #F2B84B)' : '';
+      }
+    }
     for (var i = 0; i < els.length; i++) {
       var sl = els[i].getAttribute('data-slot');
       if (map[sl] && movable(sl)) { els[i].style.touchAction = 'none'; els[i].style.cursor = 'grab'; els[i].classList.add('movable'); }
     }
+    mark(S.selSlot);
+    function elOf(slot) { return box.querySelector('[data-slot="' + slot + '"]'); }
+    function k() { var vb = svg.viewBox.baseVal; return vb.width / svg.getBoundingClientRect().width; }
+    function fit(el, o) {   // 방·마당 밖으로 나가지 않게, 가장자리까지는 끝까지 갑니다
+      var sb = svg.getBoundingClientRect(), kk = k();
+      el.setAttribute('transform', 'translate(' + o[0] + ',' + o[1] + ')');
+      var r = el.getBoundingClientRect();
+      var ex = Math.max(0, sb.left - r.left) - Math.max(0, r.right - sb.right), ey = Math.max(0, sb.top - r.top) - Math.max(0, r.bottom - sb.bottom);
+      if (ex || ey) { o = [Math.round(o[0] + ex * kk), Math.round(o[1] + ey * kk)]; el.setAttribute('transform', 'translate(' + o[0] + ',' + o[1] + ')'); }
+      return o;
+    }
     box.addEventListener('pointerdown', function (e) {
       var el = e.target.closest ? e.target.closest('[data-slot]') : null;
-      if (!el) return;
-      var slot = el.getAttribute('data-slot');
-      if (!map[slot] || !movable(slot)) return;
-      e.preventDefault();
+      var slot = el ? el.getAttribute('data-slot') : '';
+      var onItem = !!(el && map[slot] && movable(slot));
       var inv = svg.getScreenCTM().inverse();
       function pt(ev) { var p = svg.createSVGPoint(); p.x = ev.clientX; p.y = ev.clientY; return p.matrixTransform(inv); }
-      var p0 = pt(e), base = (offs()[slot] || [0, 0]).slice(), last = base.slice(), sb = svg.getBoundingClientRect();
+      if (!onItem) {   // 빈 곳을 누르면: 골라 둔 물건이 그 자리로 한 번에 옮겨져요
+        if (!S.selSlot || !elOf(S.selSlot)) return;
+        e.preventDefault();
+        var sel = elOf(S.selSlot), cur = (offs()[S.selSlot] || [0, 0]), bb = sel.getBBox(), p = pt(e);
+        var o = fit(sel, [Math.round(p.x - (bb.x + bb.width / 2)), Math.round(p.y - (bb.y + bb.height / 2))]);
+        setOff(S.selSlot, o);
+        return;
+      }
+      e.preventDefault();
+      var p0 = pt(e), base = (offs()[slot] || [0, 0]).slice(), last = base.slice(), moved = false;
       try { el.setPointerCapture(e.pointerId); } catch (x) {}
-      el.style.opacity = '.8';
+      el.style.opacity = '.85';
       function move(ev) {
-        var p = pt(ev), o = [Math.round(base[0] + p.x - p0.x), Math.round(base[1] + p.y - p0.y)];
-        el.setAttribute('transform', 'translate(' + o[0] + ',' + o[1] + ')');
-        var r = el.getBoundingClientRect();
-        if (r.left < sb.left - 2 || r.right > sb.right + 2 || r.top < sb.top - 2 || r.bottom > sb.bottom + 2) { el.setAttribute('transform', 'translate(' + last[0] + ',' + last[1] + ')'); return; }
-        last = o;
+        var p = pt(ev), dx = p.x - p0.x, dy = p.y - p0.y;
+        if (!moved && Math.abs(dx) + Math.abs(dy) < 4) return;
+        moved = true;
+        last = fit(el, [Math.round(base[0] + dx), Math.round(base[1] + dy)]);
       }
       function up() {
         el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up);
         el.style.opacity = '';
-        setOff(slot, last);
+        if (moved) setOff(slot, last);
+        S.selSlot = slot; mark(slot);   // 눌러서 골라 둔 물건
       }
       el.addEventListener('pointermove', move); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
     });
   }
   function editBar(prefixTest) {
-    return h('div', { class: 'card', style: 'padding:8px 12px;display:flex;gap:8px;align-items:center;justify-content:space-between' },
-      h('button', { class: 'chip' + (S.move ? ' on' : ''), onclick: function () { S.move = !S.move; render(); } }, S.move ? '위치 조정 끄기' : '위치 조정'),
+    return h('div', { class: 'card', style: 'padding:8px 12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between' },
+      h('button', { class: 'chip' + (S.move ? ' on' : ''), onclick: function () { S.move = !S.move; S.selSlot = ''; render(); } }, S.move ? '위치 조정 끄기' : '위치 조정'),
       S.move ? h('button', { class: 'chip', onclick: function () {
         clearOff(prefixTest); render();
-      } }, '원래대로') : h('span', { class: 'small' }, '산 물건을 끌어서 옮길 수 있어요'));
+      } }, '원래대로') : h('span', { class: 'small' }, '산 물건을 끌어서 옮길 수 있어요'),
+      S.move ? h('span', { class: 'small', style: 'flex-basis:100%;margin-top:4px' }, '끌어서 끝까지 옮기거나, 물건을 한 번 누른 뒤 옮길 곳을 누르면 바로 이동해요.') : null);
   }
   function wireBox(box, map, prefixTest) {
     applyOff(box, map);
@@ -627,7 +654,7 @@
   function placeChips() {   // 마당·방 고르는 줄 (옆으로 밀 수 있음)
     var ids = ['yard'].concat(CAT.ROOM_ORDER), kids = ids.map(function (id) {
       var nm = id === 'yard' ? '마당' : CAT.ROOMS[id].name;
-      return h('button', { class: 'chip' + ((S.place || 'yard') === id ? ' on' : ''), onclick: function () { S.place = id; S.sheet = ''; render(); } }, nm);
+      return h('button', { class: 'chip' + ((S.place || 'yard') === id ? ' on' : ''), onclick: function () { S.place = id; S.sheet = ''; S.selSlot = ''; render(); } }, nm);
     });
     return h('div', { class: 'chips' }, kids);
   }

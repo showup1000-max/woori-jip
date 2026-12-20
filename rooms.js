@@ -509,8 +509,8 @@
     rm.slots.forEach(function (s) { addPrices(rid + '.' + s[0], rm.cat, rm.name + ' ' + s[1], s[7], s[2]); });
   });
   WALLROOMS.forEach(function (rid) {
-    addPrices('walls.' + rid + '_wall', '벽지·바닥', ROOMS[rid].name + ' 벽지', WF_T.wall, 10);
-    addPrices('walls.' + rid + '_floor', '벽지·바닥', ROOMS[rid].name + ' 바닥', WF_T.floor, 10);
+    addPrices('walls.' + rid + '_wall', '벽지·바닥', ROOMS[rid].name + ' 벽지', window.WJTHEME.NAMES[rid].wall, 10);
+    addPrices('walls.' + rid + '_floor', '벽지·바닥', ROOMS[rid].name + ' 바닥', window.WJTHEME.NAMES[rid].floor, 10);
   });
   ORDER.forEach(function (rid) { addPrices('pets.' + rid, '방별 펫', ROOMS[rid].name + ' 펫', PET_T, 50); });
 
@@ -525,18 +525,9 @@
     return (HB[key] = { x: b.x, y: b.y, w: b.width, h: b.height });
   }
   function artFor(rid, s, t) { return A[s[6]](t); }
-  function wallFill(t, id) {
-    var base = t ? pk(t, '#F6E7C8', '#CFE8F5', '#FADADD') : '#EFE6D6', o = R(0, 0, 400, 330, base), i, j;
-    if (t === 2) for (i = 0; i < 400; i += 32) o += R(i, 0, 14, 330, '#E3F3FB');
-    if (t === 3) for (j = 24; j < 330; j += 56) for (i = (j / 56) % 2 ? 36 : 8; i < 400; i += 56) o += C(i + 10, j, 4, '#fff');
-    return o;
-  }
-  function floorFill(t) {
-    var base = t ? pk(t, '#D6A96F', '#EEDDBB', '#BFE3D0') : '#D9C6A5', o = R(0, 330, 400, 190, base), i, j;
-    if (t === 1 || !t) for (j = 360; j < 520; j += 30) o += '<path d="M0 ' + j + 'H400" stroke="#b88a54" stroke-width="1.5" fill="none"/>';
-    if (t >= 2) for (j = 0; j < 7; j++) for (i = 0; i < 10; i++) if ((i + j) % 2 === 0) o += R(i * 40, 330 + j * 28, 40, 28, t === 2 ? '#fff' : '#E4F5EC');
-    return o;
-  }
+  function wallFill(t, rid) { return window.WJTHEME.wall(t || 0, rid); }
+  function floorFill(t, rid) { return '<g transform="translate(0,330)">' + window.WJTHEME.floor(t || 0, rid) + '</g>'; }
+  function wfNames(rid, kind) { var n = window.WJTHEME.NAMES[rid]; return n ? n[kind] : WF_T[kind]; }
   function bgExtras(rid) {
     var win = function (x, y) { return R(x - 34, y - 96, 68, 90, '#CDE7F5', 3) + '<path d="M' + x + ' ' + (y - 96) + 'V' + (y - 6) + 'M' + (x - 34) + ' ' + (y - 51) + 'H' + (x + 34) + '" fill="none" stroke-width="2"/>'; };
     if (rid === 'living') return win(300, 250);
@@ -563,7 +554,7 @@
       return '<g ' + S + '>' + o + '</g>';
     }
     var wt = (owned['walls.' + rid + '_wall'] || 0), ft = (owned['walls.' + rid + '_floor'] || 0);
-    o += wallFill(wt) + floorFill(ft) + R(0, 322, 400, 10, '#fff') + bgExtras(rid);
+    o += wallFill(wt, rid) + floorFill(ft, rid) + R(0, 322, 400, 10, rid === 'study' ? '#8E6840' : '#fff') + bgExtras(rid);
     return '<g ' + S + '>' + o + '</g>';
   }
   function petSvg(rid, t, x, y) {
@@ -634,7 +625,7 @@
       var rm = ROOMS[p[0]];
       for (var i = 0; i < rm.slots.length; i++) if (rm.slots[i][0] === p[1]) return { name: rm.name + ' ' + rm.slots[i][1], tiers: rm.slots[i][7].slice(), place: rm.name };
     }
-    if (p[0] === 'walls') { var m = /^(\w+)_(wall|floor)$/.exec(p[1]); if (m && ROOMS[m[1]]) return { name: ROOMS[m[1]].name + (m[2] === 'wall' ? ' 벽지' : ' 바닥'), tiers: WF_T[m[2]].slice(), place: '벽지·바닥' }; }
+    if (p[0] === 'walls') { var m = /^(\w+)_(wall|floor)$/.exec(p[1]); if (m && ROOMS[m[1]]) return { name: ROOMS[m[1]].name + (m[2] === 'wall' ? ' 벽지' : ' 바닥'), tiers: wfNames(m[1], m[2]).slice(), place: '벽지·바닥' }; }
     if (p[0] === 'pets' && ROOMS[p[1]]) return { name: ROOMS[p[1]].name + ' 펫', tiers: PET_T.slice(), place: '방별 펫' };
     return oldInfo(slot);
   };
@@ -648,8 +639,8 @@
       }
     }
     if (p[0] === 'walls') {
-      var isW = /_wall$/.test(p[1]);
-      return '<svg viewBox="0 0 100 100" ' + S + ' fill="none" width="84" height="84"><g transform="scale(.25)">' + (isW ? wallFill(t).replace(/height="330"/, 'height="400"') : floorFill(t).replace(/y="330"/g, 'y="0"')) + '</g></svg>';
+      var isW = /_wall$/.test(p[1]), prid = p[1].replace(/_(wall|floor)$/, '');
+      return isW ? '<svg viewBox="0 0 400 330" ' + S + ' fill="none" width="96" height="79">' + wallFill(t, prid) + '</svg>' : '<svg viewBox="0 0 400 190" ' + S + ' fill="none" width="96" height="46">' + window.WJTHEME.floor(t, prid) + '</svg>';
     }
     if (p[0] === 'pets') return '<svg viewBox="-60 -64 120 70" fill="none" width="108" height="64">' + petSvg(p[1], t, 0, 0) + '</svg>';
     return oldPrev(slot, t);
@@ -658,8 +649,8 @@
   CAT.roomSlots = function (rid) {   // 상점 목록용: [{slot, name, top, tiers}]
     var out = ROOMS[rid].slots.map(function (s) { return { slot: rid + '.' + s[0], name: s[1], tiers: s[7] }; });
     if (WALLROOMS.indexOf(rid) >= 0) {
-      out.push({ slot: 'walls.' + rid + '_wall', name: '벽지', tiers: WF_T.wall });
-      out.push({ slot: 'walls.' + rid + '_floor', name: '바닥', tiers: WF_T.floor });
+      out.push({ slot: 'walls.' + rid + '_wall', name: '벽지', tiers: wfNames(rid, 'wall') });
+      out.push({ slot: 'walls.' + rid + '_floor', name: '바닥', tiers: wfNames(rid, 'floor') });
     }
     out.push({ slot: 'pets.' + rid, name: '펫', tiers: PET_T });
     return out;
