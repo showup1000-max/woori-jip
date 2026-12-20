@@ -13,7 +13,7 @@
     var t = realToday();
     return {
       today: t, seq: 20,
-      users: SOLO ? [{ id: 'A', name: '나', pet: 'dog' }] : [{ id: 'A', name: '정현', pet: 'dog' }, { id: 'B', name: '친구', pet: 'cat' }],
+      users: SOLO ? [{ id: 'A', name: '나', pet: 'dog' }] : [{ id: 'A', name: '정현', pet: 'dog' }, { id: 'B', name: '희정', pet: 'cat' }],
       positions: {},
       items: SOLO ? [] : [
         { id: 'I1', userId: 'A', order: 1, text: '헬스 운동하기', active: true, created: addDays(t, -3) },
@@ -28,7 +28,7 @@
         { id: 'I10', userId: 'B', order: 5, text: '스트레칭 하기', active: true, created: addDays(t, -3) }
       ],
       checks: {},        // { '2026-12-10': { I1: true } }
-      points: 0,
+      points: SOLO ? 0 : 5000,   // 연습하기는 5000골드로 시작, 혼자하기는 0골드
       purchases: [],     // { id, userId, code, name, paid, slot, owned }
       prices: (window.WJ_PRICES || [])
     };

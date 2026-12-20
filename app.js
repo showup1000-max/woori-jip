@@ -179,11 +179,21 @@
   }
 
   /* ---------- 처음 화면 ---------- */
+  var DEMO_MAX = 20;   // 연습하기로 들어갈 수 있는 횟수 (이 폰 안에서 셉니다)
+  function demoRuns() { try { return Number(window.localStorage.getItem('wj_demo_runs')) || 0; } catch (e) { return 0; } }
   function splashView() {
+    var used = demoRuns(), left = Math.max(0, DEMO_MAX - used), out = left <= 0;
     return h('div', { class: 'scr splash' },
       h('div', { class: 'art', html: ART.splash() }),
-      h('div', { class: 'go' }, h('button', { class: 'wood wide', onclick: start }, DEMO_MODE ? '연습 시작하기' : '시작하기'),
-        DEMO_MODE ? null : h('button', { class: 'wood wide ghost', style: 'margin-top:10px', onclick: function () { window.location.href = window.location.pathname + '?demo=1'; } }, '연습해 보기')));
+      h('div', { class: 'go' },
+        DEMO_MODE
+          ? h('button', { class: 'wood wide', onclick: start }, '연습 시작하기')
+          : h('button', { class: 'wood wide', onclick: start }, '시작하기'),
+        DEMO_MODE ? null : h('button', { class: 'wood wide ghost' + (out ? ' off' : ''), style: 'margin-top:10px' + (out ? ';opacity:.45' : ''), disabled: out ? 'disabled' : null, onclick: function () {
+          if (demoRuns() >= DEMO_MAX) { toast('연습하기는 ' + DEMO_MAX + '번까지만 쓸 수 있어요.'); return; }
+          try { window.localStorage.setItem('wj_demo_runs', String(demoRuns() + 1)); } catch (e) {}
+          window.location.href = window.location.pathname + '?demo=1';
+        } }, out ? '베타 버전 연습하기 (' + DEMO_MAX + '번을 모두 썼어요)' : '베타 버전 연습하기 (남은 횟수 ' + left + '번)')));
   }
   function initSolo() {   // 혼자하기: 이 폰 안의 기록을 열고, 예비 저장소(IndexedDB)에도 복사해 둡니다
     window.DEMO.setSolo(true, function (k, v) { IDB.set(k, v).catch(function () {}); });
