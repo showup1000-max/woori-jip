@@ -140,6 +140,61 @@ window.WJTHEME = (function () {
     return planks('#D9C6A5', '#b88a54');
   }
 
+
+  /* ---------- 방의 붙박이 (물건을 안 사도 보이는 방의 생김새) ---------- */
+  var BK = ['#B5654A', '#6A8CAF', '#7BA05B', '#D9A441', '#8E6BA8', '#C0504D', '#4F7C82', '#E8B4A0'];
+  function books(y, h) {   // 한 칸짜리 책 줄 (왼쪽부터 오른쪽 끝까지)
+    var o = '', x = 4, k = 0, w, hh;
+    while (x < 392) { w = 9 + (k * 7) % 8; hh = h - 6 - (k * 5) % 12; if (k % 11 === 5) { x += 14; k++; continue; } o += '<rect x="' + x + '" y="' + (y + h - hh) + '" width="' + w + '" height="' + hh + '" fill="' + BK[k % BK.length] + '" stroke-width="1.6"/>'; x += w + 1; k++; }
+    return o;
+  }
+  function deco(rid) {
+    var o = '', i;
+    if (rid === 'living') {
+      o += R(0, 0, 400, 14, '#fff') + lines('M0 14H400', '#E6D3B0', 2);                       // 천장 몰딩
+      o += '<polygon points="262,335 338,335 396,500 214,500" fill="#FFF3B0" fill-opacity=".28" stroke="none"/>';   // 창으로 들어오는 햇빛
+      return o;
+    }
+    if (rid === 'kitchen') {
+      o += R(16, 62, 216, 76, '#E5C48A', 5);                                                    // 윗 찬장
+      for (i = 1; i < 4; i++) o += lines('M' + (16 + i * 54) + ' 62V138', '#B58F55', 2);
+      for (i = 0; i < 4; i++) o += C(16 + i * 54 + (i % 2 ? 10 : 44), 122, 2.5, '#8E6840', 1);
+      o += R(296, 66, 82, 14, '#E85D75', 3);                                                     // 창 위 커튼 장식
+      for (i = 0; i < 5; i++) o += CN(310 + i * 15, 73, 3, '#fff', .8);
+      o += R(0, 256, 400, 10, '#C98B4F');                                                        // 조리대 상판
+      o += R(0, 266, 400, 56, '#E5C48A') + grid(0, 266, 400, 322, 50, 56, '#B58F55', 2);         // 아래 찬장
+      return o;
+    }
+    if (rid === 'room') {
+      o += R(56, 170, 196, 160, '#CDBFE6', 12) + lines('M70 190h168M70 230h168', '#B6A5D6', 2);    // 침대 머리맡 벽판
+      o += R(0, 0, 400, 14, '#fff') + lines('M0 14H400', '#CBBDE3', 2);                          // 천장 몰딩
+      o += '<polygon points="130,335 270,335 330,500 70,500" fill="#E9DDFB" fill-opacity=".35" stroke="none"/>';   // 포근한 불빛
+      return o;
+    }
+    if (rid === 'bath') {
+      o += R(8, 70, 150, 4, '#9FB4BB') + lines('M8 72H158', '#7E959D', 3);                         // 샤워 커튼 봉
+      o += R(12, 74, 142, 236, '#BFE3F2', 6) + '<path d="M12 300q18 14 36 0t36 0t36 0t34 0" fill="#BFE3F2" stroke-width="2.5"/>';   // 샤워 커튼
+      for (i = 0; i < 6; i++) o += lines('M' + (28 + i * 24) + ' 90V290', '#9DCBE0', 2) + C(24 + i * 25, 73, 4, '#fff', 1.5);
+      o += R(300, 66, 64, 22, '#fff', 3) + lines('M308 73H356M308 78H356M308 83H356', '#9FB4BB', 2);   // 환풍구
+      o += C(250, 470, 12, '#9FB4BB', 2) + lines('M240 470h20M250 460v20M243 463l14 14M257 463l-14 14', '#6B7F86', 1.5);   // 배수구
+      return o;
+    }
+    if (rid === 'study') {
+      o += R(0, 48, 400, 88, '#8E6840') + R(0, 52, 400, 40, '#6F4A2A') + R(0, 96, 400, 36, '#6F4A2A');   // 천장까지 닿는 책장 벽
+      o += books(52, 40) + books(96, 36);
+      o += R(0, 92, 400, 5, '#8E6840') + R(0, 132, 400, 6, '#8E6840');
+      o += R(66, 356, 268, 124, '#A8473B', 12) + R(78, 368, 244, 100, '#A8473B', 8) + lines('M78 368h244v100h-244z', '#E9C46A', 2.5);   // 짙은 붉은 양탄자
+      return o;
+    }
+    if (rid === 'entrance') {
+      o += R(0, 0, 400, 14, '#fff') + lines('M0 14H400', '#E6D3B0', 2);
+      o += R(150, 68, 100, 36, '#C98B4F', 6) + '<text x="200" y="93" font-size="20" text-anchor="middle" fill="#FFF8E7" stroke="none" font-weight="700">WELCOME</text>';   // 환영 간판
+      o += '<polygon points="300,335 352,335 330,500 170,500" fill="#FFF3B0" fill-opacity=".32" stroke="none"/>';   // 문으로 들어오는 햇빛
+      return o;
+    }
+    return o;
+  }
+
   /* ---------- 벽지·바닥 이름 (방마다 다름) ---------- */
   var T = function (a, b, c) { return [a, b, c]; };
   var NAMES = {
@@ -148,5 +203,5 @@ window.WJTHEME = (function () {
     room: { wall: T('하늘 구름 벽지', '분홍 하트 벽지', '밤하늘 별 벽지'), floor: T('나무 바닥', '보라 카펫', '분홍 폭신 카펫') },
     bath: { wall: T('하얀 타일 벽', '파도 벽', '비누방울 벽'), floor: T('파란 모자이크 바닥', '조약돌 바닥', '민트 체크 바닥') }
   };
-  return { wall: wall, floor: floor, NAMES: NAMES };
+  return { wall: wall, floor: floor, deco: deco, NAMES: NAMES };
 })();

@@ -531,11 +531,11 @@
   function bgExtras(rid) {
     var win = function (x, y) { return R(x - 34, y - 96, 68, 90, '#CDE7F5', 3) + '<path d="M' + x + ' ' + (y - 96) + 'V' + (y - 6) + 'M' + (x - 34) + ' ' + (y - 51) + 'H' + (x + 34) + '" fill="none" stroke-width="2"/>'; };
     if (rid === 'living') return win(300, 250);
-    if (rid === 'room') return win(215, 250);
+    if (rid === 'room') return '<path d="M181 244V176A34 34 0 0 1 249 176V244Z" fill="#CDE7F5"/><path d="M215 142V244M181 200H249" fill="none" stroke-width="2"/>' + C(228, 170, 9, '#FFF3B0') + C(232, 166, 8, '#CDE7F5');
     if (rid === 'kitchen') return win(335, 170);
     if (rid === 'study') return win(300, 230) + win(120, 230);
-    if (rid === 'bath') return R(30, 112, 100, 78, '#CDE7F5', 4) + '<path d="M80 112V190M30 151H130" fill="none" stroke-width="2"/>';
-    if (rid === 'entrance') return R(310, 60, 64, 246, '#C98B4F', 4) + R(318, 70, 48, 106, '#E0B07A', 3) + C(326, 190, 4, '#FFD84D');
+    if (rid === 'bath') return R(186, 84, 92, 64, '#E6F4F8', 4) + '<path d="M232 84V148M186 116H278" fill="none" stroke-width="2"/>';
+    if (rid === 'entrance') return R(310, 60, 64, 246, '#C98B4F', 4) + R(318, 70, 48, 106, '#CDE7F5', 3) + '<path d="M342 70V176M318 123H366" fill="none" stroke-width="2"/>' + C(326, 190, 4, '#FFD84D');
     return '';
   }
   function roomBg(rid, owned) {
@@ -554,7 +554,7 @@
       return '<g ' + S + '>' + o + '</g>';
     }
     var wt = (owned['walls.' + rid + '_wall'] || 0), ft = (owned['walls.' + rid + '_floor'] || 0);
-    o += wallFill(wt, rid) + floorFill(ft, rid) + R(0, 322, 400, 10, rid === 'study' ? '#8E6840' : '#fff') + bgExtras(rid);
+    o += wallFill(wt, rid) + floorFill(ft, rid) + R(0, 322, 400, 10, rid === 'study' ? '#8E6840' : '#fff') + window.WJTHEME.deco(rid) + bgExtras(rid);
     return '<g ' + S + '>' + o + '</g>';
   }
   function petSvg(rid, t, x, y) {
@@ -567,12 +567,12 @@
 
   function roomSvg(rid, owned, opt) {
     opt = opt || {};
-    var rm = ROOMS[rid], s = '<svg viewBox="0 84 400 436" xmlns="http://www.w3.org/2000/svg" fill="none" style="display:block;width:100%;height:auto">';
+    var rm = ROOMS[rid], s = '<svg viewBox="0 56 400 464" xmlns="http://www.w3.org/2000/svg" fill="none" style="display:block;width:100%;height:auto">';
     s += roomBg(rid, owned);
     // 벽지·바닥 누르는 자리 (가장 뒤)
     if (WALLROOMS.indexOf(rid) >= 0) {
       var wt = owned['walls.' + rid + '_wall'] || 0, ft = owned['walls.' + rid + '_floor'] || 0;
-      s += '<g data-slot="walls.' + rid + '_wall" style="cursor:pointer"><rect x="0" y="0" width="400" height="320" fill="#fff" fill-opacity="0"/>' + (wt ? '' : tag(14, 94, '벽지')) + '</g>';
+      s += '<g data-slot="walls.' + rid + '_wall" style="cursor:pointer"><rect x="0" y="0" width="400" height="320" fill="#fff" fill-opacity="0"/>' + (wt ? '' : tag(14, 66, '벽지')) + '</g>';
       s += '<g data-slot="walls.' + rid + '_floor" style="cursor:pointer"><rect x="0" y="332" width="400" height="188" fill="#fff" fill-opacity="0"/>' + (ft ? '' : tag(14, 496, '바닥')) + '</g>';
     }
     var list = rm.slots.map(function (sl) { return { sl: sl, z: (sl[8] && sl[8].z !== undefined) ? sl[8].z : sl[4] }; });
