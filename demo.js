@@ -128,8 +128,8 @@
     } else if (action === 'resetPos') {
       d.positions = d.positions || {}; (req.slots || []).forEach(function (k) { delete d.positions[k]; });
     } else if (action === 'rename') {
-      if (!SOLO) throw err('BAD_REQUEST', '혼자하기 모드에서만 바꿀 수 있어요.');
-      var nm = clean(req.name); d.users[0].name = nm; if (req.pet === 'dog' || req.pet === 'cat') d.users[0].pet = req.pet;
+      var nm = clean(req.name), ru = d.users.filter(function (x) { return x.id === req.userId; })[0] || d.users[0];
+      ru.name = nm; if (req.pet === 'dog' || req.pet === 'cat') ru.pet = req.pet;
     } else if (action === 'login') {
       d.logins = d.logins || {};
       var lk = req.userId + '|' + d.today;

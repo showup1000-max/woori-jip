@@ -308,12 +308,13 @@
         (S.state && S.state.config) ? h('p', { class: 'small' }, '지금 가격 배율 ×' + Number(S.state.config.multiplier).toFixed(2) + ' (할 일 개수에 따라 올라가고, 내려가지는 않아요)') : null,
         h('p', null, '지금 프로필: ', u ? u.name : '(없음)', DEMO_MODE ? '' : (SOLO ? ' · 혼자하기' : ' · 친구랑 함께')),
         soundBtn('효과음', 'sfx'), soundBtn('배경음악', 'bgm'),
-        SOLO ? h('div', { class: 'fld' }, h('button', { class: 'wood wide', onclick: function () {
+        h('div', { class: 'fld' }, h('button', { class: 'wood wide', onclick: function () {
           var nm = window.prompt('이름을 적어 주세요 (1~8글자)', u ? u.name : '');
           if (nm === null) return; nm = nm.trim();
           if (!nm || Array.from(nm).length > 8 || /^[=+\-@]/.test(nm)) { toast('이름은 1~8글자로, = + - @ 로 시작하지 않게 적어 주세요.'); return; }
           mutate('rename', { name: nm }, '이름을 바꿨어요.');
-        } }, '내 이름 바꾸기')) : h('div', { class: 'fld' }, h('button', { class: 'wood wide', onclick: function () { S.cfg.user = ''; LS.del('wj_user'); go('pick'); } }, '프로필 바꾸기')),
+        } }, '내 이름 바꾸기')),
+        SOLO ? null : h('div', { class: 'fld' }, h('button', { class: 'wood wide', onclick: function () { S.cfg.user = ''; LS.del('wj_user'); go('pick'); } }, '프로필 바꾸기')),
         DEMO_MODE ? demoTools() : (SOLO ? null : h('div', { class: 'fld' }, h('button', { class: 'wood wide', onclick: function () { S.setupMsg = ''; go('setup'); } }, '연결 다시 설정'))),
         (!DEMO_MODE && !SOLO && S.cfg.url && S.cfg.token) ? h('div', { class: 'fld' }, h('button', { class: 'wood wide', onclick: inviteFriend }, '친구 초대 링크 보내기')) : null,
         SOLO ? h('p', { class: 'small' }, '친구가 보낸 초대 링크를 열면 자동으로 함께하기로 바뀌어요. 혼자하기 기록은 이 폰에 그대로 남아요.') : null,
